@@ -17,7 +17,7 @@ pip install -r requirements.txt
 python -m cube_solver
 ```
 
-If the wrong camera opens, try `python -m cube_solver --camera 1`. No webcam? Click **Enter colours by hand**.
+If the wrong camera opens, pick another one from the **Camera** list at the bottom of the scan screen. Sides you've already captured are kept. To start with a different camera, run `python -m cube_solver --camera 1`. No webcam? Click **Enter colours by hand**.
 
 ## Using it
 

@@ -4,6 +4,7 @@ import numpy as np
 from PyQt6.QtCore import QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -90,6 +91,7 @@ class Page(QWidget):
 class ScanPage(Page):
     finished = pyqtSignal(object)  # 54 RGB samples in U R F D L B order
     by_hand = pyqtSignal()
+    camera_chosen = pyqtSignal(int)
 
     def __init__(self):
         self.preview = CameraPreview()
@@ -106,13 +108,38 @@ class ScanPage(Page):
         self.capture_button = make_button("Capture (Space)", self.capture, "primary")
         self.undo_button = make_button("Undo last side", self.undo)
         hand_button = make_button("Enter colours by hand", self.by_hand.emit)
+        self.camera_picker = QComboBox()
+        self.camera_picker.setToolTip("Which camera to use")
+        self.camera_picker.activated.connect(self.camera_chosen.emit)  # only when you pick
+        camera_row = QHBoxLayout()
+        camera_row.addWidget(make_label("Camera", "muted"))
+        camera_row.addWidget(self.camera_picker, 1)
 
         for widget in (self.step, self.title, self.help):
             self.panel.addWidget(widget)
         self.panel.addWidget(self.net, 1)
         for widget in (self.status, self.capture_button, self.undo_button, hand_button):
             self.panel.addWidget(widget)
+        self.panel.addLayout(camera_row)
         self.reset()
+
+    def set_cameras(self, names, current):
+        """Fill the camera list. Without names, offer a few numbered cameras."""
+        self.camera_picker.clear()
+        for i in range(max(len(names) or 4, current + 1)):
+            self.camera_picker.addItem(names[i] if i < len(names) else f"Camera {i + 1}")
+        self.camera_picker.setCurrentIndex(current)
+
+    def camera_starting(self):
+        """Called when a camera is about to start, keeping any sides already captured."""
+        self._reading = None
+        self.preview.show_message("Starting the camera...")
+        self.capture_button.setEnabled(False)
+        if self._samples:
+            self.status.setText(
+                "Sides you already captured came from the other camera. If colours look "
+                "wrong on the next screen, scan again."
+            )
 
     def reset(self):
         self._samples = {}

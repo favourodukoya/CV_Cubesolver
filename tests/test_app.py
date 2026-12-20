@@ -112,3 +112,46 @@ def test_sideways_scan_is_mentioned(window):
     press_solve(window)
     assert window.solve_page.cube.state == state
     assert "sideways" in window.solve_page.hold.text()
+
+
+class FakeCamera:
+    """Stands in for the webcam so tests never switch a real one on."""
+
+    started = []
+
+    def __init__(self, index, parent):
+        self.index = index
+        self.frame_ready = self.failed = self
+
+    def connect(self, *slot):
+        pass
+
+    disconnect = connect
+
+    def start(self):
+        FakeCamera.started.append(self.index)
+
+    def stop(self):
+        pass
+
+
+def test_switching_camera_keeps_captured_sides(window, monkeypatch):
+    monkeypatch.setattr("cube_solver.ui.main_window.CameraThread", FakeCamera)
+    FakeCamera.started.clear()
+    window.start_scan()
+    scan(window, SOLVED, "FR")
+
+    window.scan_page.set_cameras(["Built-in", "USB camera"], 0)
+    window.scan_page.camera_picker.activated.emit(1)
+
+    assert FakeCamera.started == [0, 1]
+    assert window.scan_page.title.text() == "Back"  # still on side 3
+    assert not window.scan_page.capture_button.isEnabled()  # until the new camera sends a frame
+    assert "other camera" in window.scan_page.status.text()
+
+
+def test_camera_list_without_names(window):
+    window.scan_page.set_cameras([], 5)
+    picker = window.scan_page.camera_picker
+    assert picker.count() == 6
+    assert picker.currentText() == "Camera 6"

@@ -51,6 +51,8 @@ def main():
     window = MainWindow()
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     window.show()
+    # A made-up camera list, so the pictures never show the real devices on this PC.
+    window.scan_page.set_cameras(["Webcam"], 0)
 
     def save(name):
         app.processEvents()

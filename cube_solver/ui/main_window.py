@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from ..colors import classify
 from ..cube import FACES, InvalidCubeError
 from ..solver import solve, undo_wrong_turn
-from .camera import CameraThread
+from .camera import CameraThread, QMediaDevices, camera_names
 from .pages import CheckPage, ScanPage, SolvePage
 
 DEFAULT_NAMES = dict(zip(FACES, ["white", "red", "green", "yellow", "orange", "blue"]))
@@ -53,6 +53,13 @@ class MainWindow(QWidget):
         self.check_page.confirmed.connect(self._start_solving)
         self.check_page.rescan.connect(self.start_scan)
         self.solve_page.restart.connect(self.start_scan)
+        self.scan_page.camera_chosen.connect(self._switch_camera)
+
+        self._refresh_cameras()
+        if QMediaDevices is not None:
+            # Keep the list up to date when a camera is plugged in or removed.
+            self._devices = QMediaDevices(self)
+            self._devices.videoInputsChanged.connect(self._refresh_cameras)
 
         QShortcut(QKeySequence(Qt.Key.Key_Space), self.scan_page, self.scan_page.capture)
         QShortcut(QKeySequence(Qt.Key.Key_Right), self.solve_page, self.solve_page.next)
@@ -64,8 +71,12 @@ class MainWindow(QWidget):
         self._stop_camera()
         self.solve_page.stop()
         self.scan_page.reset()
-        self.scan_page.preview.show_message("Starting the camera...")
         self.pages.setCurrentWidget(self.scan_page)
+        self._start_camera()
+
+    def _start_camera(self):
+        self._stop_camera()
+        self.scan_page.camera_starting()
         self._camera = CameraThread(self._camera_index, self)
         self._camera.frame_ready.connect(self.scan_page.on_frame)
         self._camera.failed.connect(self.scan_page.on_camera_failed)
@@ -77,6 +88,14 @@ class MainWindow(QWidget):
             self._camera.failed.disconnect()
             self._camera.stop()
             self._camera = None
+
+    def _refresh_cameras(self):
+        self.scan_page.set_cameras(camera_names(), self._camera_index)
+
+    def _switch_camera(self, index):
+        if index != self._camera_index:
+            self._camera_index = index
+            self._start_camera()
 
     def _on_scanned(self, samples):
         self._stop_camera()

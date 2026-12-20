@@ -26,4 +26,6 @@ QPushButton#primary {{ background: {ACCENT}; color: #1b1605; font-weight: 600; b
 QPushButton#primary:hover {{ background: #ffd766; }}
 QPushButton#primary:disabled {{ background: #4a4230; color: #8d8468; }}
 QPushButton#move {{ padding: 7px 0; font-weight: 600; }}
+QComboBox {{ background: #2a2e38; border: 1px solid {LINE}; border-radius: 6px; padding: 7px 10px; }}
+QComboBox QAbstractItemView {{ background: #2a2e38; selection-background-color: #3d4350; }}
 """
