@@ -1,0 +1,24 @@
+[package]
+name = "cubesolver"
+version = "0.1.0"
+edition = "2024"
+description = "Rubik's cube model and solvers, built for the browser"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+# The solver builds big lookup tables; unoptimised builds make tests crawl.
+[profile.dev]
+opt-level = 2

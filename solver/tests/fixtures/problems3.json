@@ -1,0 +1,418 @@
+[
+ {
+  "state": "DDUUUDUUDRRRRRRRLRFLBFFBBBFUUDUDDDDULLLLLFLRLBFFFBBFBB",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "UUURUUFFDBLRURULLDLLLBFRRRUDDBFDBRLFRFUDLRDDFBFFBBBLDB",
+  "problem": null
+ },
+ {
+  "state": "UDDDURDULFBRURFLBBRFDLFLUDUBRBBDUFUDFLBLLFRDRFFLRBBLRU",
+  "problem": null
+ },
+ {
+  "state": "RRLUUBLLLDLFRRDRLRBBBUFFUFFBDDFDDFUUBLUULRLRRUDDBBBFFD",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "URLDUDUDDFFDBRFDLFFRRBFURLBUURFDDDRRLBLRLBLUBFLBLBFUUB",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "UDRBUURLFULDFRRDFLLBDBFULBRBDFDDLRLBFUFRLRBFUBRLFBUDDU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BULUUDLUDFBDDRFRURBLRBFRLDBUFULDRLFUDBUBLRBDFFFRLBLFRD",
+  "problem": null
+ },
+ {
+  "state": "DDFFUFRBRBLRBRRUFRDLBUFDBBBLULBDDUUDLRFLLLLRDURFUBDUFF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RDDBUULUULLFLRRRRRDBBUFFUFFBDDFDDLDDFUBFLRFRRLLLBBUBBU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DBUBUFFLRUDBBRRDRRRDBBFDBLFLFLUDFUUURLFULRLRDLUBDBLDFF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DDDUUUUUURRLRRLRRLFFFFFFFFFDDDDDDUUURLLRLLRLLBBBBBBBBB",
+  "problem": null
+ },
+ {
+  "state": "RDLUUDBFDRFBDRFFBLURBDFBDLRFLUBDRULDURLLLLFURDRBUBFFBU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "URRUUBBLUFRBFRLLLRDDLFFDFRBDDDUDBRDULLRFLRFBLUUBFBUFBD",
+  "problem": null
+ },
+ {
+  "state": "FURDUFDUURLFRRFUUDLFFBFFBBRLLBUDLLDBLLFRLRUBDDRUDBDRBB",
+  "problem": null
+ },
+ {
+  "state": "FFBUUDBBRFBRLRLLLFRBUFFDLFRUDDUDUUUDDBURLLBFFDRLBBDRRL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LLLUUUDDDRLDURLBBBBBBFFFURLRDURDURDUURLRLDFFFFFFBBLRBD",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "DUDDUDDUDLLLRRRRRRFBFBFFBBBUDUUDUUDURRRLLLLLLBBBFBFFFF",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "LBRRUURFRBBFFRLFRUULDDFUFRUDULBDDBBFLFBDLFLRLDDDBBLRUU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FRRBUURBBUBBLRRBFUFLLUFFDURFFDUDDDDFDRLDLULLRUDLFBLRBB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LBLFUBRUUFDBRRLFDBLULFFDDUDRLRLDLUBUFUBRLDFFBDUDBBFRRR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BDLUUUUUULLDBRRFLURRDFFDRRUDDLDDBRFRBFFBLLDFFFLLBBUBRB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BBFRUFFBLBDUFRBRFRDFUDFULBURDFLDLBFBLDLRLLRUDLRDUBUURD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FRRUUDRRDBUURRLLDBDFLRFBDUURFBDDLDUUFLFFLDFBBFULBBLRBL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BDUDUFDRBRLURRBDUBLFUBFDRURBLFDDFFRLLFFLLRRBDLLDFBBUUU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUUUUUUUURRRRRRFFFFFFFFFLLLDDDDDDDDLLLDLLLBBBBBBBBBRRR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DDRFUUFUDBFBLRFFDUDBLRFBBRUUULLDBRRFFLLLLFDDLURRDBURBB",
+  "problem": null
+ },
+ {
+  "state": "BRUBUDUBLUFFFRUFLRLDFUFLDLLFUDDDBLUDRRBRLRBLRRFUBBDBFD",
+  "problem": null
+ },
+ {
+  "state": "LLLUUULFLDLDURUFFFBBBFFLDLDRDRRDRRDRURUDLDBBBFFFBBBURU",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "RUBLUUDBDBLURRRRFULLLDFDUDDLLBDDRRULFFFULFFBBRBUBBRFFD",
+  "problem": null
+ },
+ {
+  "state": "BLDUUDUUFRBBLRRDRLBBDFFBULFFDLUDFUBBULRRLDFFLRFLUBDDRR",
+  "problem": null
+ },
+ {
+  "state": "LDDFURFFUFBRFRUUBBDDLFFLDDFRRRDDLFRDBRLBLUULBBBULBULUR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FLLFUUFUURRURRURRUDFFDFFRFFBDDBDDBRRLLLLLBDDDBBULBUBBL",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "UUBUUBUUBRRRRRRRRRDFUFFUFFUFDFDDFDDFLLLLLLLLLDBBDBBDBB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BFURULRFDRBFBRUDULDRBFFDFLFLULDDRDDURBFULDLRURLUBBFBLB",
+  "problem": "Two pieces are swapped."
+ },
+ {
+  "state": "FUDFURFRBUDLDRRRDDUBLLFFLBBFURUDBULBRRRLLDLLDBFDUBFUBF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RLUUULFBLUUBRRRFRLDUFDFBRRRBUUBDFULBDFLDLLRDDLBFDBFDFB",
+  "problem": null
+ },
+ {
+  "state": "BUUBUULUUBBBRRRRRRURRUFFUFFRDDFDDFDDLLFLLFLLFLLDBBDBBD",
+  "problem": null
+ },
+ {
+  "state": "BRUUUDUUDFFBRRBDDFFFRFFBFRLUDBUDBRBLDLLLLLBRRLFRLBDDUU",
+  "problem": null
+ },
+ {
+  "state": "LUFUULUDURFLRRLRDDFBFRFBBBBULUDDLDFBDBLFLUFRLDFBUBDRRR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUBUUBUUUBDDBRRBRRRRRFFRFFRDDDDDFLLFFFFULLULLLLLDBBDBB",
+  "problem": null
+ },
+ {
+  "state": "UULDULBUFRFBFRBDLURRDRFRDRBLBRRDDLULLFULLDUUFDBBDBBFFF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FUUFUUFUURRRRRRBBBDFFDFFDRRLDDBDDBDDLLFLLFLLRBBUBBULLU",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LLFFULBDURDLURUURUDFFRFLUBLRUFBDFBLBDURRLBFDDDBBRBDLFR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BBDDUUULDLRLLRLUDLRBFUFUFRRRDBFDBFRUDFFULFURDBLRFBBBDL",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "UFLDULDRFRDFURUBBRBFDBFDRLRFFBLDDDRBLFLDLLFUUUUBRBRUBL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FLUFULFDDRBLRRRRDURRBUFUDFUBLFRDBBUBDLDDLBUBLFDLFBULFR",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "DDDUUUDDDFRFLRLRFRRRRFFFBBBUUUDDDUUUBLBRLRLBLLLLBBBFFF",
+  "problem": null
+ },
+ {
+  "state": "FRDLUULBUBFRBRULLDFURLFDRBUBRBDDBUFLUDDFLULRDFFRRBLBDF",
+  "problem": null
+ },
+ {
+  "state": "DUUDUULUURRRRRRDFFBFFDFFDLLRBBUDDUDDLLULLBLLBBBFFBBRRF",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "RFDBUDBRLBLLLRBFBDDBUUFFDLRLUUFDDFFRUURDLRUDFBUBLBRFRL",
+  "problem": "Two pieces are swapped."
+ },
+ {
+  "state": "DFFFUBDDRFUUBRULFDDBURFLUUBLLDLDUBRBFLFLLDUDBLRRRBFRBR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "ULBUUBUDLURRLRRLDFBFFUFBDBBLRDLDBUDDLRRDLFUFFDUBFBLRRF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUBUUBDDBRRRRRULLLFFUFFRFFDUUFDDFDDFLLRLLRLLRDBBDBBUBB",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "DBUFURDLDFDDDRUUFFLURUFLBFBLRLDDLUBURDFLLRFBRBUBFBBLRR",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "URRLUULRRURDFRDFBBBFBFFULDRDLUFDDFUDFUULLDLLBBFLRBBRBD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUUUUDBLLURFURLDFLLFFLFFLBBFRRDDDDUUBLDRLDRBRRDRBBFBBF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RURUURFBRFBDFRDLLLLUUFFLURDLUFDDBDRBULUDLRRFBBFBLBBDDF",
+  "problem": null
+ },
+ {
+  "state": "UUBUUBDURFRRFRRDDRBFRBFRBFFUDLUDLUDUBBLLLLLLLDDRDBFFBF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RDLRUFDDUBRFFRLFUFLRRBFDLLDDURLDFUURBBFBLUBBBULDFBDURL",
+  "problem": null
+ },
+ {
+  "state": "RURRURDUFRBBURDBFDBFDBFRDRLLDULDDLDBFFLULLFFFULUBBBRLU",
+  "problem": null
+ },
+ {
+  "state": "RLBBUBDRBDDDURURDDLDRUFFFFULLFFDFLBRULFULLURULDBBBRFRB",
+  "problem": null
+ },
+ {
+  "state": "UULDURRDLDDDRRBFFBBLBLFBULRFUUBDUFRULFDDLFDLLFRBUBBRFR",
+  "problem": null
+ },
+ {
+  "state": "LRUUUFDRDRLFURFFDRFBBFFBDBUBLLFDBLLBFLRDLRUULRUDDBRUDB",
+  "problem": null
+ },
+ {
+  "state": "BULDURDDUFBDDRRFLBFRLBFBDRLRUUUDDLUUUFRLLRBBBFFLFBFRLD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DBFRUUBLFLRLBRFRBBRFUFFDUBDRUBLDLBLLFFURLUDUFDRRDBDUDL",
+  "problem": null
+ },
+ {
+  "state": "BRRFUDUUBUBURRBRRDFFLFFBBRBLDULDUDLRDDLULLFDDFFRLBBFUL",
+  "problem": null
+ },
+ {
+  "state": "FLBLUBDFRBDDRRFUUFFUDBFDUFRFDBBDRBLLUFRLLULRLLDRRBUDBU",
+  "problem": null
+ },
+ {
+  "state": "FULFULFULFFFURRDDBULDDFFBBLDDBDDFBLLRRRBLLURRURDBBUUBR",
+  "problem": null
+ },
+ {
+  "state": "UULUULRFFRFUFRRRULUDDUFFBBRDDUDDBLLDFFBLLLBRRBRLBBBFDD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUDUUDUUDRRRRRRLLLBBBFFBFFFDDUDDUDDURRRLLLLLLFFFFBBBBB",
+  "problem": null
+ },
+ {
+  "state": "RRRUUUDDLURDBRRBUUFFFFFDLLDFFDDDFLLFULRULRULLBBBDBBRBB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BRLFUFDFRLLBURDDRLRUBLFLRUFFBLRDDRFFRUBBLBFBUDUULBDUDD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LURBULLLLUUBBRLDLFDBFBFDLRRFFFRDFRRRBRBDLUUUDUFUDBFDDB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "FUBFUBBRBRRRRRRDDULFUUFUUBRFLFFDFFDBUUDLLLLLLDBRDBDLBD",
+  "problem": null
+ },
+ {
+  "state": "DUFDUUBDBLRLLRLRDURBDUFBUBFFUDFDFURRRRFLLLURLDFBDBFBBL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RUUFUUBRLDLDDRRDUULFBDFBULRLBFDDRDDRFLRULRFFBFFUBBBBLL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LDBUURLDDFFURRBRLBDFRUFUDBULUFRDFUBRUFBDLLBDFRLFLBBDRL",
+  "problem": null
+ },
+ {
+  "state": "LUFUURRFBRBRRRLDDDBLUFFDBFLUDBDDBDBFURDBLRRLLUFFUBLLUF",
+  "problem": null
+ },
+ {
+  "state": "FDRLURFULDUUFRRULRRBBRFDLDBULLDDBRLDDFDULFBRFFBLBBFBUU",
+  "problem": null
+ },
+ {
+  "state": "FULBURLRDBFUDRFDLFFBLFFRRLBUBRUDDFLURDDDLURBBBRDLBFLUU",
+  "problem": null
+ },
+ {
+  "state": "RUBUUFULFLRRDRBFFLBDULFRLBDDLFBDDURDFLRULFBRBDRUDBBFUL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUFBUFRRRURRDRLFLBDDBUFFLUUBLLBDBBLRLDFULRDRDUFBDBFDFL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LLLUUUUUURRURRURRUFFFFFFFFFDDDDDDRBRDLLDLLDLLBBBBBBBRB",
+  "problem": "One edge is flipped in place."
+ },
+ {
+  "state": "FUDUUDUFDBBBFRFLLFRLLDFUFRURBBLDUURRDFFDLRRBDRBLDBLLUB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "RFUDUFRURBRBURLURLDRDBFLRFLUDFUDBBRDFLLFLDDBBLBUFBUFDL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "BUFBUFBUFLLLRRRRRRUBUUFFFFFUDDUDDUDDLLLLLLRRDDFDBBRBBB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "URLUUUFFFDRFURRBRRRLLUFFRFUFDRDDDDDDLLDLLBLLUUFBBBBBBB",
+  "problem": null
+ },
+ {
+  "state": "UUUUUUUUUBBBRRRRRRRRRFFFFFFDDDDDDDDDFFFLLLLLLLLLBBBBBB",
+  "problem": null
+ },
+ {
+  "state": "FUUFUUFUURRRFRRBBUDFFDFFRRRDDDDDDBBBLLLLLLDFRBBUBBULLL",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DUUFUUFUUBBBDRRBBRLRRDFFDRRLDDLDDBBUFUUFLLDFFLLRBBRFLL",
+  "problem": null
+ },
+ {
+  "state": "BDRUUFLUBBUUBRDUBFFRRFFRRBRDDDBDULRUULDLLRBLFFFLLBFLDD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UULUUBUULBLFBRFBRFBBUFFDBLDDULDDFDDLRRRRLLRRRUFFDBBDLF",
+  "problem": null
+ },
+ {
+  "state": "ULLRUBRUBUUUDRDLRDFFLFFFDBBRDDUDFRRFFUURLLFBBRBLLBBLDD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DBUBUFDDFRUBLRRUFULRDBFDRURFBBDDRDLLBLFFLUBFULRLUBLFDR",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "DUFFUDFRDBLDURRBDBBFLBFRFLUUFRDDFUULRULRLLLBRRDBDBBULF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "UUUUUULLFUBBFRRFRRFRRFFDLLDDDRDDBDDBFFDLLFBBBLLLUBBURR",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "UURUUBUUBLLBRRRRRRRRDUFFUFFLDLFDDFDDFFFDLBLLBULLBBDBBD",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LUUUUDRRBURRDRLRFFBRLRFFLLUDDFDDLDUUFFDRLUBBBBBDBBFLLF",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "LFDBULBLDFUBLRUURDUFRBFDLURFUBBDDUFLURLBLLFDDRDFRBFBRR",
+  "problem": "At least one edge has a colour combination that does not exist."
+ },
+ {
+  "state": "BRDDURDRDRULDRULDRUDBLFLRFLFUFRDFULFUBFULBRFUBBLBBLDFB",
+  "problem": "At least one corner has a colour combination that does not exist."
+ },
+ {
+  "state": "DDUUUDUURBRRRRRRLRFFDFFBBBFUUDUDDDDULLLLLLLRLBFFFBBFBB",
+  "problem": "One corner is twisted in place."
+ },
+ {
+  "state": "DDUURDUUDRRRRURRLRFFBFFBBBFUUDUDDDDULLLLLLLRLBFFFBBFBB",
+  "problem": "The centre stickers are not in the expected places."
+ },
+ {
+  "state": "?DUUUDUUDRRRRRRRLRFFBFFBBBFUUDUDDDDULLLLLLLRLBFFFBBFBB",
+  "problem": "Every colour must appear exactly 9 times."
+ },
+ {
+  "state": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU",
+  "problem": "Every colour must appear exactly 9 times."
+ }
+]
