@@ -1,0 +1,65 @@
+:root {
+  --mist: #dde3ea;
+  --panel: #eef2f6;
+  --surface: #f9fbfc;
+  --ink: #1d2733;
+  --muted: #5c6b7a;
+  --line: #c4cdd6;
+  --plastic: #1d2733;
+  --focus: #1f5fd1;
+  --danger: #a3172a;
+  --danger-soft: #f8dfe2;
+
+  color-scheme: light;
+  font-family: 'Rubik Variable', system-ui, sans-serif;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--mist);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+button {
+  font: inherit;
+  color: var(--ink);
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

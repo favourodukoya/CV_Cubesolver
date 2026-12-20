@@ -7,3 +7,12 @@ venv/
 
 # The original prototype, kept locally for reference
 legacy/
+
+# Planning scratch
+.superpowers/
+
+# Web and Rust builds
+node_modules/
+web/dist/
+web/src/solver/pkg/
+solver/target/
