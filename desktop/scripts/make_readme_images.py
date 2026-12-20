@@ -17,7 +17,7 @@ from cube_solver.ui.widgets import CubeView
 from cube_solver.vision import read_face
 from tests.synthetic import render_face
 
-OUTPUT = Path(__file__).parent.parent / "docs" / "images"
+OUTPUT = Path(__file__).resolve().parents[2] / "docs" / "images"
 SCRAMBLE = "R U2 F' L D B2 R' U F2 D' L2 B".split()
 
 
