@@ -1,0 +1,5 @@
+kociemba>=1.2.1
+numpy>=2.0
+opencv-python>=4.10
+PyQt6>=6.6
+scipy>=1.13
