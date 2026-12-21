@@ -180,20 +180,7 @@ impl CubieCube {
         }
 
         let mut cube = CubieCube::SOLVED;
-        for (slot, slots) in CORNER_STICKERS.iter().enumerate() {
-            let colors = slots.map(|i| stickers[i]);
-            let twist = colors.iter().position(|&c| c == U || c == D).ok_or(Problem::FakeCorner)?;
-            let (next, after) = (colors[(twist + 1) % 3], colors[(twist + 2) % 3]);
-            let piece = CORNER_COLORS
-                .iter()
-                .position(|c| c[1] == next && c[2] == after && c[0] == colors[twist])
-                .ok_or(Problem::FakeCorner)?;
-            cube.cp[slot] = piece as u8;
-            cube.co[slot] = twist as u8;
-        }
-        if !is_permutation(&cube.cp) {
-            return Err(Problem::FakeCorner);
-        }
+        (cube.cp, cube.co) = read_corners(|i| stickers[i])?;
 
         for (slot, slots) in EDGE_STICKERS.iter().enumerate() {
             let colors = slots.map(|i| stickers[i]);
@@ -213,9 +200,7 @@ impl CubieCube {
             return Err(Problem::FakeEdge);
         }
 
-        if cube.co.iter().map(|&t| t as u32).sum::<u32>() % 3 != 0 {
-            return Err(Problem::TwistedCorner);
-        }
+        check_twist(&cube.co)?;
         if cube.eo.iter().map(|&f| f as u32).sum::<u32>() % 2 != 0 {
             return Err(Problem::FlippedEdge);
         }
@@ -223,6 +208,34 @@ impl CubieCube {
             return Err(Problem::Swapped);
         }
         Ok(cube)
+    }
+}
+
+/// Read the 8 corners. `color(i)` gives the colour of 3x3 sticker `i`, so a bigger
+/// cube can pass the matching sticker of its own.
+pub fn read_corners(color: impl Fn(usize) -> u8) -> Result<([u8; 8], [u8; 8]), Problem> {
+    let (mut cp, mut co) = ([0; 8], [0; 8]);
+    for (slot, slots) in CORNER_STICKERS.iter().enumerate() {
+        let colors = slots.map(&color);
+        let twist = colors.iter().position(|&c| c == U || c == D).ok_or(Problem::FakeCorner)?;
+        let (next, after) = (colors[(twist + 1) % 3], colors[(twist + 2) % 3]);
+        let piece = CORNER_COLORS
+            .iter()
+            .position(|c| c[1] == next && c[2] == after && c[0] == colors[twist])
+            .ok_or(Problem::FakeCorner)?;
+        cp[slot] = piece as u8;
+        co[slot] = twist as u8;
+    }
+    if !is_permutation(&cp) {
+        return Err(Problem::FakeCorner);
+    }
+    Ok((cp, co))
+}
+
+pub fn check_twist(co: &[u8; 8]) -> Result<(), Problem> {
+    match co.iter().map(|&t| t as u32).sum::<u32>() % 3 {
+        0 => Ok(()),
+        _ => Err(Problem::TwistedCorner),
     }
 }
 

@@ -128,6 +128,16 @@ fn layer_of(n: i32, position: Vector, face: Face) -> i32 {
     }
 }
 
+/// For a whole move, the sticker each position takes its colour from.
+pub fn move_permutation(n: usize, m: &Move) -> Vec<usize> {
+    let quarter = permutation(n, m.face, m.layers);
+    let mut source: Vec<usize> = (0..quarter.len()).collect();
+    for _ in 0..m.turns {
+        source = quarter.iter().map(|&i| source[i]).collect();
+    }
+    source
+}
+
 type Key = (usize, Face, (u8, u8));
 
 thread_local! {
