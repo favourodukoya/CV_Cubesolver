@@ -5,6 +5,7 @@
 pub mod cube;
 pub mod four;
 pub mod notation;
+pub mod scan;
 pub mod three;
 
 use std::cell::OnceCell;
@@ -106,4 +107,43 @@ pub fn apply(n: usize, state: &str, moves: &str) -> Result<String, JsError> {
         Ok(cube.to_string())
     };
     apply_moves().map_err(|message| JsError::new(&message))
+}
+
+/// Read one side of the cube from a camera picture (RGBA pixels). Returns JSON:
+/// `{"centres": [[x, y], ...], "pitch": 80.5, "colours": [[r, g, b], ...], "detected": true}`.
+#[wasm_bindgen]
+pub fn read_face(n: usize, rgba: &[u8], width: usize, height: usize) -> Result<String, JsError> {
+    if rgba.is_empty() || rgba.len() != width * height * 4 {
+        return Err(JsError::new("The picture size does not match its pixels."));
+    }
+    let reading = scan::find::read_face(rgba, width, height, n);
+    Ok(format!(
+        "{{\"centres\":{:?},\"pitch\":{:?},\"colours\":{:?},\"detected\":{}}}",
+        reading.centres, reading.pitch, reading.colours, reading.detected
+    ))
+}
+
+/// Stickers less certain than this are pointed out for a second look.
+const DOUBTFUL_BELOW: f32 = 0.25;
+
+/// Name the colours of a scanned 3x3 from 54 RGB samples in a row (U R F D L B). Returns JSON:
+/// `{"state": "...", "names": {"U": "white", ...}, "doubtful": [sticker numbers]}`.
+#[wasm_bindgen]
+pub fn classify(samples: &[u8]) -> Result<String, JsError> {
+    let colours: &[[u8; 3]; 54] =
+        samples.as_chunks().0.try_into().map_err(|_| JsError::new("A scanned 3x3 needs exactly 54 colours."))?;
+    let result = scan::colours::classify(colours);
+    let names: Vec<String> =
+        "URFDLB".chars().zip(result.names).map(|(side, name)| format!("\"{side}\":\"{name}\"")).collect();
+    let doubtful: Vec<usize> = (0..54).filter(|&i| result.confidence[i] < DOUBTFUL_BELOW).collect();
+    Ok(format!("{{\"state\":\"{}\",\"names\":{{{}}},\"doubtful\":{doubtful:?}}}", result.state, names.join(",")))
+}
+
+/// Fix a scanned 3x3 with a sideways side or a wrong turn direction. Returns JSON:
+/// `{"state": "...", "fixed": "what was corrected" or null, "swappedSides": false}`.
+#[wasm_bindgen]
+pub fn repair(state: &str) -> Result<String, JsError> {
+    let result = scan::repair::repair(state).map_err(|message| JsError::new(&message))?;
+    let fixed = result.fixed.map_or("null".to_string(), |text| format!("\"{text}\""));
+    Ok(format!("{{\"state\":\"{}\",\"fixed\":{fixed},\"swappedSides\":{}}}", result.state, result.swapped_sides))
 }

@@ -1,6 +1,8 @@
 //! Shared helpers for the integration tests.
 #![allow(dead_code)]
 
+pub mod draw;
+
 use cubesolver::cube::Cube;
 use cubesolver::notation::{Face, Move};
 
