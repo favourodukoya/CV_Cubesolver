@@ -25,15 +25,20 @@ export function setSticker(state: string, index: number, letter: string): string
   return state.slice(0, index) + letter + state.slice(index + 1)
 }
 
-/** A random sequence of outer-layer moves, never turning the same side twice in a row. */
-export function randomScramble(length = 25, random = Math.random): string {
+/** A random sequence of moves, never turning the same side twice in a row.
+ * On a 4x4 it also uses wide (Rw) and inner (r) turns, or the inner pieces would never move. */
+export function randomScramble(n = 3, random = Math.random): string {
+  const length = n === 3 ? 25 : 40
+  const kinds = n === 3 ? [''] : ['', 'w', 'inner']
   const moves: string[] = []
   let previous = ''
   while (moves.length < length) {
     const face = FACES[Math.floor(random() * 6)]
     if (face === previous) continue
     previous = face
-    moves.push(face + ['', "'", '2'][Math.floor(random() * 3)])
+    const kind = kinds[Math.floor(random() * kinds.length)]
+    const letter = kind === 'inner' ? face.toLowerCase() : face + kind
+    moves.push(letter + ['', "'", '2'][Math.floor(random() * 3)])
   }
   return moves.join(' ')
 }

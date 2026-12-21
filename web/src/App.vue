@@ -12,53 +12,72 @@ import { SolverClient, type Solution } from './solver/client'
 const loadCube3D = () => import('./components/Cube3D.vue')
 const Cube3D = defineAsyncComponent(loadCube3D)
 
-type Client = Pick<SolverClient, 'ready' | 'check' | 'solve' | 'layout' | 'apply'>
+type Client = Pick<SolverClient, 'ready' | 'check' | 'solve' | 'layout' | 'apply' | 'prepare'>
 const props = defineProps<{ client?: Client }>()
 const client: Client = props.client ?? new SolverClient()
 
-const n = 3
+const SIZES = [3, 4] as const
+const n = ref<number>(3)
 const names = DEFAULT_NAMES
 const screen = ref<'enter' | 'solve'>('enter')
-const state = ref(blankState(n))
+const state = ref(blankState(3))
 const brush = ref<FaceLetter>('U')
-const ready = ref(false)
+const preparedSizes = ref<number[]>([])
 const startupError = ref('')
 const busy = ref(false)
 const problem = ref('')
-const layout = shallowRef<Int32Array | null>(null)
+const layouts = shallowRef<Record<number, Int32Array>>({})
 const solution = shallowRef<Solution>({ moves: [], states: [] })
 const done = ref(0)
 const playing = ref(false)
 const cube = ref<{ animate: (move: string, next: string) => Promise<void>; finish: () => void }>()
 
+const ready = computed(() => preparedSizes.value.includes(n.value))
+const layout = computed(() => layouts.value[n.value] ?? null)
 const counts = computed(() => countColors(state.value))
-const complete = computed(() => Object.values(counts.value).every((count) => count === n * n))
+const complete = computed(() => Object.values(counts.value).every((count) => count === n.value * n.value))
 const shown = computed(() => solution.value.states[done.value] ?? state.value)
+// On a 4x4 the sides only get their colours at the very end, so moves are described by position alone.
+const moveNames = computed(() => (n.value === 3 ? names : {}))
 
-client.ready
-  .then(async () => {
-    ready.value = true
-    loadCube3D()
-    layout.value = await client.layout(n)
-  })
+/** Get a size's solver tables and 3D layout ready. The 3x3's start as soon as the page loads. */
+async function prepareSize(size: number) {
+  await client.ready
+  if (size !== 3) await client.prepare(size)
+  layouts.value = { ...layouts.value, [size]: await client.layout(size) }
+  preparedSizes.value = [...preparedSizes.value, size]
+}
+
+prepareSize(3)
+  .then(() => loadCube3D())
   .catch(() => {
     startupError.value =
       "The solver couldn't start in this browser. Try an up-to-date Chrome, Edge, Firefox or Safari."
   })
 
+function chooseSize(size: number) {
+  if (size === n.value) return
+  n.value = size
+  state.value = blankState(size)
+  problem.value = ''
+  if (size !== 3 && !preparedSizes.value.includes(size)) {
+    prepareSize(size).catch((error) => (problem.value = error instanceof Error ? error.message : String(error)))
+  }
+}
+
 function paint(index: number) {
-  if (isFixedCentre(n, index)) return
+  if (isFixedCentre(n.value, index)) return
   state.value = setSticker(state.value, index, brush.value)
   problem.value = ''
 }
 
 async function randomCube() {
-  state.value = await client.apply(n, solvedState(n), randomScramble())
+  state.value = await client.apply(n.value, solvedState(n.value), randomScramble(n.value))
   problem.value = ''
 }
 
 function clear() {
-  state.value = blankState(n)
+  state.value = blankState(n.value)
   problem.value = ''
 }
 
@@ -66,12 +85,12 @@ async function solve() {
   busy.value = true
   problem.value = ''
   try {
-    const reason = await client.check(n, state.value)
+    const reason = await client.check(n.value, state.value)
     if (reason) {
       problem.value = `This cube can't exist: ${reason} Check the colours against your cube.`
       return
     }
-    solution.value = await client.solve(n, state.value)
+    solution.value = await client.solve(n.value, state.value)
     done.value = 0
     screen.value = 'solve'
   } catch (error) {
@@ -141,7 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <header class="top">
     <h1 class="wordmark">Cube Solver</h1>
-    <p class="tagline">Solve a Rubik's cube in about 20 moves. Everything runs in your browser.</p>
+    <p class="tagline">Solve a 3x3 in about 20 moves, or a 4x4 in about 130. Everything runs in your browser.</p>
   </header>
 
   <main v-if="screen === 'enter'" class="layout">
@@ -149,10 +168,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <CubeNet :n="n" :state="state" :names="names" editable @pick="paint" />
     </section>
     <section class="panel">
+      <div class="sizes" role="group" aria-label="Cube size">
+        <button
+          v-for="size in SIZES"
+          :key="size"
+          type="button"
+          :data-size="size"
+          :aria-pressed="size === n"
+          @click="chooseSize(size)"
+        >
+          {{ size }}x{{ size }}
+        </button>
+      </div>
       <h2>Enter your cube's colours</h2>
-      <p>
+      <p v-if="n === 3">
         Hold the cube with white on top and green facing you. Pick a colour, then click every sticker that has it.
         The picture is your cube unfolded flat.
+      </p>
+      <p v-else>
+        Hold the cube any way you like and keep holding it that way. Pick a colour, then click every sticker that has
+        it. The picture is your cube unfolded flat. When it's solved, white will be on top and green in front.
       </p>
       <ColorPalette :names="names" :counts="counts" :per-color="n * n" :selected="brush" @select="brush = $event" />
       <p v-if="startupError" class="problem" role="alert">{{ startupError }}</p>
@@ -164,10 +199,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :disabled="!ready || !complete || busy"
         @click="solve"
       >
-        {{ startupError ? 'Solver unavailable' : !ready ? 'Preparing solver...' : busy ? 'Solving...' : 'Solve' }}
+        {{
+          startupError ? 'Solver unavailable'
+          : !ready ? (n === 3 ? 'Preparing solver...' : `Preparing ${n}x${n} solver...`)
+          : busy ? 'Solving...'
+          : 'Solve'
+        }}
       </button>
       <div class="secondary">
-        <button type="button" :disabled="!ready" @click="randomCube">Try a random cube</button>
+        <button type="button" data-test="random" :disabled="!ready" @click="randomCube">Try a random cube</button>
         <button type="button" @click="clear">Clear</button>
       </div>
     </section>
@@ -183,14 +223,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <MovePlayer
         :moves="solution.moves"
         :done="done"
-        :names="names"
+        :names="moveNames"
+        :stages="solution.stages"
         :playing="playing"
         @next="next"
         @back="back"
         @play="togglePlay"
         @jump="jump"
       />
-      <p class="hold">Keep white on top and green facing you the whole time. Arrow keys work too.</p>
+      <p class="hold">
+        {{ n === 3 ? 'Keep white on top and green facing you the whole time.' : 'Keep holding the cube the same way the whole time.' }}
+        Arrow keys work too.
+      </p>
       <button type="button" @click="editColours">Edit colours</button>
     </section>
   </main>
@@ -264,6 +308,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-radius: 10px;
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+.sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.sizes button {
+  border-color: transparent;
+  background: transparent;
+  font-weight: 600;
+}
+
+.sizes button[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 .secondary {

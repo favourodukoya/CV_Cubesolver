@@ -1,6 +1,7 @@
 // Talks to the solver running in a background worker, so the page never freezes.
 
-export type Solution = { moves: string[]; states: string[] }
+/** `stages` lists each stage's name and the index of its first move (4x4 only). */
+export type Solution = { moves: string[]; states: string[]; stages?: [string, number][] }
 
 /** The part of a Worker this client uses, so tests can pass a fake one. */
 export interface WorkerLike {
@@ -9,7 +10,7 @@ export interface WorkerLike {
   onerror?: ((event: ErrorEvent) => void) | null
 }
 
-type Kind = 'check' | 'solve' | 'layout' | 'apply'
+type Kind = 'check' | 'solve' | 'layout' | 'apply' | 'prepare'
 type Pending = { resolve: (value: any) => void; reject: (error: Error) => void }
 
 export function createSolverWorker(): Worker {
@@ -37,6 +38,11 @@ export class SolverClient {
       if (data.ok) request?.resolve(data.value)
       else request?.reject(new Error(data.error))
     }
+  }
+
+  /** Build the tables for a size now. Resolves with how long it took, in milliseconds. */
+  prepare(n: number): Promise<number> {
+    return this.ask('prepare', n)
   }
 
   check(n: number, state: string): Promise<string | null> {

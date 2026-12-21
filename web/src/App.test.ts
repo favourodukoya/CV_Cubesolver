@@ -7,13 +7,16 @@ const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB'
 
 function fakeClient(answer: Partial<Solution> = {}) {
   let markReady!: (ms: number) => void
+  let finishPreparing!: (ms: number) => void
   return {
     ready: new Promise<number>((resolve) => (markReady = resolve)),
     markReady: () => markReady(5),
     check: vi.fn(async () => null),
     solve: vi.fn(async (_n: number, state: string) => ({ moves: [], states: [state], ...answer })),
-    layout: vi.fn(async () => new Int32Array(54 * 6)),
+    layout: vi.fn(async (n: number) => new Int32Array(6 * n * n * 6)),
     apply: vi.fn(async () => SOLVED),
+    prepare: vi.fn(() => new Promise<number>((resolve) => (finishPreparing = resolve))),
+    finishPreparing: () => finishPreparing(9),
   }
 }
 
@@ -131,5 +134,43 @@ describe('App', () => {
     await flushPromises()
     expect(app.find('[role="alert"]').text()).toContain("The solver couldn't start in this browser")
     expect(solveButton(app).text()).toBe('Solver unavailable')
+  })
+
+  it('switches to a blank 4x4 and waits for its solver', async () => {
+    const client = fakeClient()
+    client.markReady()
+    const app = mount(App, { props: { client } })
+    await flushPromises()
+    await app.find('[data-size="4"]').trigger('click')
+    await flushPromises()
+    const stickers = app.findAll('[data-index]')
+    expect(stickers).toHaveLength(96)
+    expect(stickers.filter((s) => s.attributes('disabled') !== undefined)).toHaveLength(0)
+    expect(app.text()).toContain('0/16')
+    expect(solveButton(app).text()).toBe('Preparing 4x4 solver...')
+    client.finishPreparing()
+    await flushPromises()
+    expect(solveButton(app).text()).toBe('Solve')
+  })
+
+  it('names the stage and leaves colours out of 4x4 moves', async () => {
+    const solved4 = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
+    const client = fakeClient({ moves: ['r', 'R'], states: ['a', 'b', solved4], stages: [['Centres', 0], ['Edges', 1]] })
+    client.markReady()
+    const app = mount(App, { props: { client } })
+    await flushPromises()
+    await app.find('[data-size="4"]').trigger('click')
+    client.finishPreparing()
+    await flushPromises()
+    client.apply.mockResolvedValue(solved4 as never)
+    await app.find('[data-test="random"]').trigger('click')
+    await flushPromises()
+    await solveButton(app).trigger('click')
+    await flushPromises()
+    expect(app.find('[data-test="stage"]').text()).toBe('Solving the centres')
+    expect(app.text()).toContain('Turn the inner layer next to the right side a quarter turn clockwise')
+    await app.find('[data-test="next"]').trigger('click')
+    await flushPromises()
+    expect(app.find('[data-test="stage"]').text()).toBe('Pairing the edges')
   })
 })

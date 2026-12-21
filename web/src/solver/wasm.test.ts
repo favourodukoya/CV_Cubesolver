@@ -7,7 +7,7 @@ import scrambles from '../../../solver/tests/fixtures/scrambles3.json'
 
 beforeAll(() => {
   initSync({ module: readFileSync(new URL('./pkg/cubesolver_bg.wasm', import.meta.url)) })
-  prepare()
+  prepare(3)
 })
 
 describe('solver compiled to WebAssembly', () => {
@@ -44,5 +44,22 @@ describe('solver compiled to WebAssembly', () => {
     const solved = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB'
     expect(apply(3, solved, scrambles[7].scramble)).toBe(scrambles[7].state)
     expect(() => apply(3, solved, 'R Q')).toThrow('Unknown move "Q".')
+  })
+
+  it('solves a 4x4, naming the stages', () => {
+    prepare(4)
+    const solved4 = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
+    const scrambled = apply(4, solved4, "Rw U2 r' F Dw2 l B' u R2 f' D Lw2 b U' d2 F2")
+    const { moves, states, stages } = JSON.parse(solve(4, scrambled))
+    expect(states[0]).toBe(scrambled)
+    expect(states.at(-1)).toBe(solved4)
+    expect(states).toHaveLength(moves.length + 1)
+    expect(stages[0]).toEqual(['Centres', 0])
+  })
+
+  it('explains an impossible 4x4', () => {
+    const solved4 = [...['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')]
+    ;[solved4[15], solved4[16], solved4[35]] = [solved4[16], solved4[35], solved4[15]]
+    expect(check(4, solved4.join(''))).toBe('One corner is twisted in place.')
   })
 })

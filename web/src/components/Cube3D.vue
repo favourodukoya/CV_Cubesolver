@@ -35,6 +35,8 @@ let root: Group
 let pivot: Group
 let pieces: Piece[] = []
 let stickers: MeshStandardMaterial[] = []
+/** Geometry and materials to free when the cube is rebuilt for another size. */
+let resources: { dispose: () => void }[] = []
 let resizeObserver: ResizeObserver | undefined
 let turning: { pieces: Piece[]; axis: Vector3; angle: number; start: number; duration: number; next: string; done: () => void } | null = null
 let drag: { x: number; y: number } | null = null
@@ -94,13 +96,16 @@ function stickerShape(size: number, radius: number): Shape {
 
 function build() {
   if (!renderer || !props.layout) return
+  finish()
   for (const piece of pieces) root.remove(piece.group)
+  for (const resource of resources) resource.dispose()
   pieces = []
   stickers = []
 
   const body = new RoundedBoxGeometry(1.94, 1.94, 1.94, 3, 0.22)
   const plastic = new MeshStandardMaterial({ color: 0x1d2733, roughness: 0.55 })
   const face = new ShapeGeometry(stickerShape(1.62, 0.26), 4)
+  resources = [body, plastic, face]
   const byCentre = new Map<string, Piece>()
   const forward = new Vector3(0, 0, 1)
 
@@ -119,6 +124,7 @@ function build() {
       root.add(piece.group)
     }
     const material = new MeshStandardMaterial({ roughness: 0.4 })
+    resources.push(material)
     const sticker = new Mesh(face, material)
     sticker.position.copy(normal).multiplyScalar(0.975)
     sticker.quaternion.copy(new Quaternion().setFromUnitVectors(forward, normal))

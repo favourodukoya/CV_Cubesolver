@@ -1,4 +1,5 @@
-# Response headers for Cloudflare Pages. `pnpm preview` applies the same rules locally.
+# Response headers for every page, in the _headers format static hosts read.
+# `pnpm preview` applies the same rules locally.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
