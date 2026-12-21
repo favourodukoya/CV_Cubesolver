@@ -1,7 +1,8 @@
 // Runs the Rust solver (compiled to WebAssembly) off the main thread.
-import init, { apply, check, layout, prepare, solve } from './pkg/cubesolver'
+import init, { apply, check, classify, layout, prepare, read_face, repair, solve } from './pkg/cubesolver'
+import type { Question } from './client'
 
-type Request = { id: number; kind: 'check' | 'solve' | 'layout' | 'apply' | 'prepare'; n: number; state?: string; moves?: string }
+type Request = Question & { id: number }
 
 const started = performance.now()
 const loaded = init().then(() => {
@@ -16,17 +17,32 @@ function timed(work: () => void): number {
   return performance.now() - start
 }
 
+function answer({ kind, n, state, moves, pixels, width, height }: Request) {
+  switch (kind) {
+    case 'check':
+      return check(n!, state!) ?? null
+    case 'solve':
+      return solve(n!, state!)
+    case 'apply':
+      return apply(n!, state!, moves!)
+    case 'prepare':
+      return timed(() => prepare(n!))
+    case 'layout':
+      return layout(n!)
+    case 'readFace':
+      return read_face(n!, pixels!, width!, height!)
+    case 'classify':
+      return classify(pixels!)
+    case 'repair':
+      return repair(state!)
+  }
+}
+
 // Listen straight away: questions asked while the tables build wait for them.
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     await loaded
-    const value =
-      data.kind === 'check' ? (check(data.n, data.state!) ?? null)
-      : data.kind === 'solve' ? solve(data.n, data.state!)
-      : data.kind === 'apply' ? apply(data.n, data.state!, data.moves!)
-      : data.kind === 'prepare' ? timed(() => prepare(data.n))
-      : layout(data.n)
-    self.postMessage({ id: data.id, ok: true, value })
+    self.postMessage({ id: data.id, ok: true, value: answer(data) })
   } catch (error) {
     self.postMessage({ id: data.id, ok: false, error: error instanceof Error ? error.message : String(error) })
   }

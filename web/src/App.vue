@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Two screens: enter the colours, then follow the moves.
+// Three screens: scan the cube (if you like), enter or check the colours, then follow the moves.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import ColorPalette from './components/ColorPalette.vue'
 import CubeNet from './components/CubeNet.vue'
@@ -11,15 +11,22 @@ import { SolverClient, type Solution } from './solver/client'
 // three.js is most of the download, and only the solve screen needs it.
 const loadCube3D = () => import('./components/Cube3D.vue')
 const Cube3D = defineAsyncComponent(loadCube3D)
+const ScanView = defineAsyncComponent(() => import('./components/ScanView.vue'))
 
-type Client = Pick<SolverClient, 'ready' | 'check' | 'solve' | 'layout' | 'apply' | 'prepare'>
+type Client = Pick<
+  SolverClient,
+  'ready' | 'check' | 'solve' | 'layout' | 'apply' | 'prepare' | 'readFace' | 'classify' | 'repair'
+>
 const props = defineProps<{ client?: Client }>()
 const client: Client = props.client ?? new SolverClient()
 
 const SIZES = [3, 4] as const
 const n = ref<number>(3)
-const names = DEFAULT_NAMES
-const screen = ref<'enter' | 'solve'>('enter')
+// A scanned cube is held however the person likes, so its sides can have any colours.
+const names = ref(DEFAULT_NAMES)
+const doubtful = ref<number[]>([])
+const note = ref('')
+const screen = ref<'scan' | 'enter' | 'solve'>('enter')
 const state = ref(blankState(3))
 const brush = ref<FaceLetter>('U')
 const preparedSizes = ref<number[]>([])
@@ -38,7 +45,7 @@ const counts = computed(() => countColors(state.value))
 const complete = computed(() => Object.values(counts.value).every((count) => count === n.value * n.value))
 const shown = computed(() => solution.value.states[done.value] ?? state.value)
 // On a 4x4 the sides only get their colours at the very end, so moves are described by position alone.
-const moveNames = computed(() => (n.value === 3 ? names : {}))
+const moveNames = computed(() => (n.value === 3 ? names.value : {}))
 
 /** Get a size's solver tables and 3D layout ready. The 3x3's start as soon as the page loads. */
 async function prepareSize(size: number) {
@@ -58,27 +65,61 @@ prepareSize(3)
 function chooseSize(size: number) {
   if (size === n.value) return
   n.value = size
-  state.value = blankState(size)
-  problem.value = ''
+  load(blankState(size))
   if (size !== 3 && !preparedSizes.value.includes(size)) {
     prepareSize(size).catch((error) => (problem.value = error instanceof Error ? error.message : String(error)))
   }
 }
 
+/** Show a different cube, forgetting everything about the last one. */
+function load(cube: string) {
+  state.value = cube
+  names.value = DEFAULT_NAMES
+  doubtful.value = []
+  note.value = ''
+  problem.value = ''
+}
+
+async function onScanned(colours: [number, number, number][]) {
+  try {
+    const scanned = await client.classify(colours)
+    load(scanned.state)
+    names.value = scanned.names
+    doubtful.value = scanned.doubtful
+    screen.value = 'enter'
+    const result = await client.repair(scanned.state)
+    if (!result.fixed) return
+    state.value = result.state
+    note.value = result.fixed
+    if (result.swappedSides) {
+      // Right (stickers 9-17) and left (36-44) traded places, and so did their colours.
+      const { R, L } = scanned.names
+      names.value = { ...scanned.names, R: L, L: R }
+      const moved: Record<number, number> = { 1: 27, 4: -27 }
+      doubtful.value = scanned.doubtful.map((i) => i + (moved[Math.floor(i / 9)] ?? 0))
+    } else {
+      doubtful.value = [] // the stickers moved, and they now make a possible cube
+    }
+  } catch (error) {
+    screen.value = 'enter'
+    const reason = error instanceof Error ? error.message : String(error)
+    problem.value = `Something doesn't add up: ${reason} Compare the colours with your cube.`
+  }
+}
+
 function paint(index: number) {
   if (isFixedCentre(n.value, index)) return
+  doubtful.value = doubtful.value.filter((i) => i !== index)
   state.value = setSticker(state.value, index, brush.value)
   problem.value = ''
 }
 
 async function randomCube() {
-  state.value = await client.apply(n.value, solvedState(n.value), randomScramble(n.value))
-  problem.value = ''
+  load(await client.apply(n.value, solvedState(n.value), randomScramble(n.value)))
 }
 
 function clear() {
-  state.value = blankState(n.value)
-  problem.value = ''
+  load(blankState(n.value))
 }
 
 async function solve() {
@@ -163,9 +204,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <p class="tagline">Solve a 3x3 in about 20 moves, or a 4x4 in about 130. Everything runs in your browser.</p>
   </header>
 
-  <main v-if="screen === 'enter'" class="layout">
+  <ScanView v-if="screen === 'scan'" :client="client" @done="onScanned" @cancel="screen = 'enter'" />
+
+  <main v-else-if="screen === 'enter'" class="layout">
     <section class="stage">
-      <CubeNet :n="n" :state="state" :names="names" editable @pick="paint" />
+      <CubeNet :n="n" :state="state" :names="names" :doubtful="doubtful" editable @pick="paint" />
     </section>
     <section class="panel">
       <div class="sizes" role="group" aria-label="Cube size">
@@ -181,8 +224,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </button>
       </div>
       <h2>Enter your cube's colours</h2>
+      <button v-if="n === 3" type="button" class="primary" data-test="scan" :disabled="!ready" @click="screen = 'scan'">
+        Scan with your camera
+      </button>
       <p v-if="n === 3">
-        Hold the cube with white on top and green facing you. Pick a colour, then click every sticker that has it.
+        Hold the cube with {{ names.U }} on top and {{ names.F }} facing you. Pick a colour, then click every sticker that has it.
         The picture is your cube unfolded flat.
       </p>
       <p v-else>
@@ -190,6 +236,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         it. The picture is your cube unfolded flat. When it's solved, white will be on top and green in front.
       </p>
       <ColorPalette :names="names" :counts="counts" :per-color="n * n" :selected="brush" @select="brush = $event" />
+      <p v-if="doubtful.length" class="note">Outlined stickers were hard to read, so check those first.</p>
+      <p v-if="note" class="note" role="status">{{ note }}</p>
       <p v-if="startupError" class="problem" role="alert">{{ startupError }}</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <button
@@ -232,7 +280,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @jump="jump"
       />
       <p class="hold">
-        {{ n === 3 ? 'Keep white on top and green facing you the whole time.' : 'Keep holding the cube the same way the whole time.' }}
+        {{ n === 3 ? `Keep ${names.U} on top and ${names.F} facing you the whole time.` : 'Keep holding the cube the same way the whole time.' }}
         Arrow keys work too.
       </p>
       <button type="button" @click="editColours">Edit colours</button>
@@ -261,53 +309,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--muted);
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-  gap: clamp(16px, 3vw, 32px);
-  padding: clamp(16px, 3vw, 32px) clamp(16px, 4vw, 40px) 40px;
-  min-height: calc(100dvh - 80px);
-}
-
-.stage {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-}
-
 .stage-3d {
   place-items: stretch;
   min-height: 420px;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-self: start;
-  padding: 24px;
-  border-radius: 18px;
-  background: var(--panel);
-}
-
-.panel h2 {
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.panel p {
-  margin: 0;
-  line-height: 1.5;
-  max-width: 60ch;
-}
-
-.problem {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--danger-soft);
-  color: var(--danger);
+.note {
+  font-weight: 600;
 }
 
 .sizes {
@@ -329,21 +337,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-color: var(--line);
 }
 
-.secondary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
 .hold {
   color: var(--muted);
 }
 
 @media (max-width: 820px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-
   .stage-3d {
     min-height: 340px;
   }

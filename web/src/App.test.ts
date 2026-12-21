@@ -5,6 +5,9 @@ import type { Solution } from './solver/client'
 
 const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB'
 
+// Held with green on top and red in front, unlike the usual white and green.
+const SCANNED_NAMES = { U: 'green', R: 'white', F: 'red', D: 'blue', L: 'yellow', B: 'orange' }
+
 function fakeClient(answer: Partial<Solution> = {}) {
   let markReady!: (ms: number) => void
   let finishPreparing!: (ms: number) => void
@@ -16,6 +19,9 @@ function fakeClient(answer: Partial<Solution> = {}) {
     layout: vi.fn(async (n: number) => new Int32Array(6 * n * n * 6)),
     apply: vi.fn(async () => SOLVED),
     prepare: vi.fn(() => new Promise<number>((resolve) => (finishPreparing = resolve))),
+    readFace: vi.fn(),
+    classify: vi.fn(async () => ({ state: SOLVED, names: { ...SCANNED_NAMES }, doubtful: [10] })),
+    repair: vi.fn(async (state: string) => ({ state, fixed: null as string | null, swappedSides: false })),
     finishPreparing: () => finishPreparing(9),
   }
 }
@@ -27,6 +33,18 @@ async function paint(app: ReturnType<typeof mount>, state: string) {
     await app.find(`[data-color="${letter}"]`).trigger('click')
     await app.find(`[data-index="${i}"]`).trigger('click')
   }
+}
+
+/** Open the scan screen and pretend all six sides were captured. */
+async function scan(client: ReturnType<typeof fakeClient>) {
+  client.markReady()
+  const app = mount(App, { props: { client }, global: { stubs: { ScanView: { name: 'ScanView', template: '<div />', emits: ['done', 'cancel'] } } } })
+  await flushPromises()
+  await app.find('[data-test="scan"]').trigger('click')
+  await flushPromises()
+  app.findComponent({ name: 'ScanView' }).vm.$emit('done', Array(54).fill([1, 2, 3]))
+  await flushPromises()
+  return app
 }
 
 const solveButton = (app: ReturnType<typeof mount>) => app.find('[data-test="solve"]')
@@ -172,5 +190,32 @@ describe('App', () => {
     await app.find('[data-test="next"]').trigger('click')
     await flushPromises()
     expect(app.find('[data-test="stage"]').text()).toBe('Pairing the edges')
+  })
+
+  it('fills in a scanned cube with its own colours and points out doubtful stickers', async () => {
+    const app = await scan(fakeClient())
+    expect(app.text()).toContain('green on top and red facing you')
+    expect(app.find('[data-index="4"]').attributes('aria-label')).toBe('Top centre: green')
+    expect(app.findAll('.doubtful').map((s) => s.attributes('data-index'))).toEqual(['10'])
+    // Setting the sticker by hand settles the doubt.
+    await app.find('[data-index="10"]').trigger('click')
+    expect(app.findAll('.doubtful')).toHaveLength(0)
+  })
+
+  it('swaps the side colours when the cube was turned the wrong way', async () => {
+    const client = fakeClient()
+    client.repair.mockResolvedValue({ state: SOLVED, fixed: 'Turned the other way.', swappedSides: true })
+    const app = await scan(client)
+    expect(app.text()).toContain('Turned the other way.')
+    expect(app.find('[data-index="13"]').attributes('aria-label')).toBe('Right centre: yellow')
+    expect(app.findAll('.doubtful').map((s) => s.attributes('data-index'))).toEqual(['37'])
+  })
+
+  it('keeps the scanned colours to correct when the cube cannot exist', async () => {
+    const client = fakeClient()
+    client.repair.mockRejectedValue(new Error('One edge is flipped in place.'))
+    const app = await scan(client)
+    expect(app.find('[role="alert"]').text()).toContain('One edge is flipped in place.')
+    expect(app.text()).toContain('9/9')
   })
 })

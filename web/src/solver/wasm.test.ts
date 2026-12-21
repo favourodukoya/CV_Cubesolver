@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { apply, check, initSync, layout, prepare, solve } from './pkg/cubesolver'
+import { apply, check, classify, initSync, layout, prepare, read_face, repair, solve } from './pkg/cubesolver'
 import fixtures from '../../../solver/tests/fixtures/problems3.json'
 import scrambles from '../../../solver/tests/fixtures/scrambles3.json'
 
@@ -61,5 +61,37 @@ describe('solver compiled to WebAssembly', () => {
     const solved4 = [...['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')]
     ;[solved4[15], solved4[16], solved4[35]] = [solved4[16], solved4[35], solved4[15]]
     expect(check(4, solved4.join(''))).toBe('One corner is twisted in place.')
+  })
+
+  it('reads the guide spots when no cube is in view', () => {
+    const reading = JSON.parse(read_face(3, new Uint8Array(320 * 240 * 4).fill(128), 320, 240))
+    expect(reading.detected).toBe(false)
+    expect(reading.centres).toHaveLength(9)
+    expect(reading.colours).toEqual(Array(9).fill([128, 128, 128]))
+    expect(reading.pitch).toBeGreaterThan(0)
+  })
+
+  it('refuses a picture whose size does not match its pixels', () => {
+    expect(() => read_face(3, new Uint8Array(10), 320, 240)).toThrow('picture')
+  })
+
+  it('names the colours of a scanned cube', () => {
+    const rgb = { U: [242, 242, 238], R: [200, 35, 45], F: [30, 155, 85], D: [250, 210, 40], L: [250, 125, 30], B: [35, 90, 200] }
+    const state = scrambles[150].state
+    const samples = new Uint8Array([...state].flatMap((letter) => rgb[letter as keyof typeof rgb]))
+    expect(JSON.parse(classify(samples))).toEqual({
+      state,
+      names: { U: 'white', R: 'red', F: 'green', D: 'yellow', L: 'orange', B: 'blue' },
+      doubtful: [],
+    })
+    expect(() => classify(new Uint8Array(5))).toThrow('54')
+  })
+
+  it('straightens a side that was scanned sideways', () => {
+    const state = scrambles.find((s) => s.scramble.split(' ').length >= 25)!.state
+    const top = [6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => state[i]).join('')
+    const result = JSON.parse(repair(top + state.slice(9)))
+    expect(result).toEqual({ state, fixed: 'A side was scanned sideways and has been corrected.', swappedSides: false })
+    expect(JSON.parse(repair(state)).fixed).toBeNull()
   })
 })

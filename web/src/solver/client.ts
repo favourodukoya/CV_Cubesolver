@@ -1,16 +1,37 @@
 // Talks to the solver running in a background worker, so the page never freezes.
+import type { FaceLetter } from '../lib/colors'
 
 /** `stages` lists each stage's name and the index of its first move (4x4 only). */
 export type Solution = { moves: string[]; states: string[]; stages?: [string, number][] }
 
+/** One side of the cube as read from one camera picture. */
+export type FaceReading = {
+  centres: [number, number][]
+  pitch: number
+  colours: [number, number, number][]
+  detected: boolean
+}
+
+export type ScannedCube = { state: string; names: Record<FaceLetter, string>; doubtful: number[] }
+export type Repair = { state: string; fixed: string | null; swappedSides: boolean }
+
 /** The part of a Worker this client uses, so tests can pass a fake one. */
 export interface WorkerLike {
-  postMessage(message: unknown): void
+  postMessage(message: unknown, transfer?: Transferable[]): void
   onmessage: ((event: MessageEvent) => void) | null
   onerror?: ((event: ErrorEvent) => void) | null
 }
 
-type Kind = 'check' | 'solve' | 'layout' | 'apply' | 'prepare'
+/** A question for the worker. Each kind uses only the fields it needs. */
+export type Question = {
+  kind: 'check' | 'solve' | 'layout' | 'apply' | 'prepare' | 'readFace' | 'classify' | 'repair'
+  n?: number
+  state?: string
+  moves?: string
+  pixels?: Uint8Array
+  width?: number
+  height?: number
+}
 type Pending = { resolve: (value: any) => void; reject: (error: Error) => void }
 
 export function createSolverWorker(): Worker {
@@ -42,30 +63,47 @@ export class SolverClient {
 
   /** Build the tables for a size now. Resolves with how long it took, in milliseconds. */
   prepare(n: number): Promise<number> {
-    return this.ask('prepare', n)
+    return this.ask({ kind: 'prepare', n })
   }
 
   check(n: number, state: string): Promise<string | null> {
-    return this.ask('check', n, state)
+    return this.ask({ kind: 'check', n, state })
   }
 
   async solve(n: number, state: string): Promise<Solution> {
-    return JSON.parse(await this.ask('solve', n, state))
+    return JSON.parse(await this.ask({ kind: 'solve', n, state }))
   }
 
   layout(n: number): Promise<Int32Array> {
-    return this.ask('layout', n)
+    return this.ask({ kind: 'layout', n })
   }
 
   apply(n: number, state: string, moves: string): Promise<string> {
-    return this.ask('apply', n, state, moves)
+    return this.ask({ kind: 'apply', n, state, moves })
   }
 
-  private ask(kind: Kind, n: number, state?: string, moves?: string): Promise<any> {
+  /** Read one side from a camera picture. Hands the pixels over to the worker, so `picture` is empty afterwards. */
+  async readFace(n: number, picture: ImageData): Promise<FaceReading> {
+    const pixels = new Uint8Array(picture.data.buffer)
+    const { width, height } = picture
+    return JSON.parse(await this.ask({ kind: 'readFace', n, pixels, width, height }, [pixels.buffer]))
+  }
+
+  /** Name the colours of a whole scanned 3x3: 54 colours, sides in U R F D L B order. */
+  async classify(colours: [number, number, number][]): Promise<ScannedCube> {
+    return JSON.parse(await this.ask({ kind: 'classify', pixels: new Uint8Array(colours.flat()) }))
+  }
+
+  /** Undo a side held sideways or a cube turned the wrong way. Rejects if the cube still can't exist. */
+  async repair(state: string): Promise<Repair> {
+    return JSON.parse(await this.ask({ kind: 'repair', state }))
+  }
+
+  private ask(question: Question, transfer: Transferable[] = []): Promise<any> {
     const id = this.nextId++
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
-      this.worker.postMessage({ id, kind, n, state, moves })
+      this.worker.postMessage({ id, ...question }, transfer)
     })
   }
 }

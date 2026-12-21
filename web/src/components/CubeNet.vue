@@ -4,7 +4,16 @@ import { computed } from 'vue'
 import { FACES, SIDE_WORDS, stickerHex, type ColorNames, type FaceLetter } from '../lib/colors'
 import { isFixedCentre } from '../lib/cube'
 
-const props = defineProps<{ n: number; state: string; names: ColorNames; editable?: boolean }>()
+const props = defineProps<{
+  n: number
+  state: string
+  names: ColorNames
+  editable?: boolean
+  /** Stickers to outline because the scanner wasn't sure of them. */
+  doubtful?: number[]
+  /** Exact colours to show instead, where given (the scan screen shows what the camera saw). */
+  colours?: (string | undefined)[]
+}>()
 const emit = defineEmits<{ pick: [index: number] }>()
 
 // Grid column and row of each face in the unfolded picture.
@@ -23,7 +32,7 @@ function label(title: string, index: number): string {
   const colour = props.names[letter] ?? 'not set'
   if (isFixedCentre(props.n, index)) return `${title} centre: ${colour}`
   const within = index % (props.n * props.n)
-  return `${title}, row ${Math.floor(within / props.n) + 1}, column ${(within % props.n) + 1}: ${colour}`
+  return `${title}, row ${Math.floor(within / props.n) + 1}, column ${(within % props.n) + 1}: ${colour}${props.doubtful?.includes(index) ? ', please check' : ''}`
 }
 </script>
 
@@ -41,10 +50,11 @@ function label(title: string, index: number): string {
           :key="index"
           type="button"
           class="sticker"
+          :class="{ doubtful: doubtful?.includes(index) }"
           :data-index="index"
           :aria-label="label(title, index)"
           :disabled="!editable || isFixedCentre(n, index)"
-          :style="{ background: stickerHex(state[index], names) }"
+          :style="{ background: colours?.[index] ?? stickerHex(state[index], names) }"
           @click="emit('pick', index)"
         />
       </div>
@@ -91,6 +101,13 @@ function label(title: string, index: number): string {
 .sticker:disabled {
   cursor: default;
   opacity: 1;
+}
+
+.sticker.doubtful {
+  box-shadow:
+    0 0 0 3px var(--plastic),
+    0 0 0 6px #fff;
+  z-index: 1;
 }
 
 .sticker:focus-visible {
