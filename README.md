@@ -1,25 +1,103 @@
 # Cube Solver
 
-Show a scrambled Rubik's cube to your webcam, one side at a time. The app reads the colours, works out a solution, and walks you through it on a 3D cube, one move at a time.
+Tell it what your scrambled Rubik's cube looks like and it works out a solution, then walks you through it one move at a time on a 3D cube. It solves 3x3 cubes in about 20 moves and 4x4 cubes in about 130.
 
-![The solving screen, partway through a turn](docs/images/solve.png)
+It comes in two versions:
 
-The pictures on this page come from the real app, but the cube in front of the "camera" is a computer-drawn one.
+- **The website** (`web/` and `solver/`). You click in the colours and follow the moves. It runs entirely in your browser, so there's nothing to install and nothing is sent anywhere.
+- **The desktop app** (`desktop/`). It reads the colours from your webcam. It's written in Python and is where the camera work happens for now.
 
-## Getting started
+![The website, partway through a solve](docs/images/web-solve.png)
+
+## The website
+
+### Using it
+
+1. **Pick the size** (3x3 or 4x4) and **enter the colours.** For a 3x3, hold your cube with white on top and green facing you. For a 4x4, any grip works, as long as you keep it. Pick a colour on the right, then click every sticker on the unfolded cube that has it. The counters show when you've placed every sticker of a colour (9 on a 3x3, 16 on a 4x4). No cube nearby? Press **Try a random cube**.
+2. **Press Solve.** If the colours describe a cube that can't exist (say, a corner twisted in place), the site tells you what's wrong instead.
+3. **Follow the moves.** The big tile shows the move and the sentence next to it says how. On a 3x3 the tile has the colour of the side you turn. Press **Next move** or the right arrow key, and the 3D cube turns that layer for you. Drag the cube to look around it.
+
+![Entering the colours](docs/images/web-enter.png)
+
+### How it works
+
+The solving code is written in Rust and compiled to WebAssembly, a format browsers run at close to native speed. It runs in a background worker, so the page never freezes while it thinks.
+
+It uses Herbert Kociemba's two-phase method. A Rubik's cube has about 43 quintillion positions, far too many to search one by one. So the solver splits the job in two:
+
+1. **Phase 1** finds moves that bring the cube into a simpler state, where it can be finished using only half turns of the side layers (plus any turn of the top and bottom).
+2. **Phase 2** finishes it using only those moves.
+
+For each step, the solver has tables that say "from here, you need at least this many moves". With them it can skip almost every dead end. It keeps looking for shorter solutions until it has one of 20 moves or fewer, or has checked 2 million positions.
+
+Some numbers from this laptop:
+
+- the solver is 54 KB to download (compressed), for both sizes
+- it builds its tables in about half a second when the page opens
+- on fully scrambled cubes it averages 20.1 moves and about 15 ms per solve
+
+Before showing a solution, the site plays it through on its own copy of your cube and checks the cube ends up solved.
+
+### How the 4x4 is solved
+
+![A 4x4 halfway through pairing its edges](docs/images/web-solve-4x4.png)
+
+A 4x4 has no fixed centres and its edges come in two halves, so the site solves it the way most people do by hand. It turns it into a big 3x3, then finishes it like one. The move panel names each stage as you go:
+
+1. **Solving the centres.** Each side has four centre stickers that move around. The site gets white and yellow onto the top and bottom first, then orange and red onto the left and right, then sorts each pair of opposite sides. Each stage has a small table of "moves left from here", so every stage takes the fewest moves possible. Together they take about 19 moves.
+2. **Pairing the edges.** Each edge is two pieces. A short trick joins two of them: turn an inner layer, swap the new pair out of the way, turn the layer back. The trick turns each side zero times in total, so the centres come straight back. The site tries every trick with up to two setup turns and keeps whichever pairs the most edges in the fewest moves. This is the longest stage, at about 78 moves.
+3. **Fixing parity.** Sometimes the cube now looks like a 3x3 with one edge flipped, or two edges swapped. A real 3x3 can't be like that, so it couldn't be finished. One of two standard 4x4 move sequences fixes it.
+4. **Finishing like a 3x3.** The same 3x3 solver as above finishes the cube.
+
+On this laptop the 4x4 tables take about half a second to build, the first time you pick 4x4. A solve takes about 65 ms and averages 127 moves (the longest of 100 random cubes was 148).
+
+### Running it yourself
+
+You need [Rust](https://rustup.rs), [wasm-pack](https://rustwasm.github.io/wasm-pack/), [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
+
+```powershell
+rustup target add wasm32-unknown-unknown
+cd web
+pnpm install
+pnpm wasm        # compiles the Rust solver into web/src/solver/pkg
+pnpm dev         # opens the site at http://localhost:5173
+```
+
+Tests:
+
+```powershell
+cd solver; cargo test      # the cube model and solver
+cd web; pnpm test          # the site, including the compiled solver
+```
+
+### Security
+
+There's no server code and no database, so there's nothing on a server to break into. The site is plain files: `pnpm build` puts them in `web/dist`, ready to upload to any static host. The page itself is locked down by `web/public/_headers`, which gets copied into `dist`:
+
+- **Content Security Policy:** the page can only load scripts, styles and fonts from its own address. It can't load anything from other sites, and it allows WebAssembly and nothing else that runs code.
+- **No embedding:** other sites can't put the page inside a frame. This stops clickjacking.
+- **Camera access:** only the page itself may ask for the camera (for the upcoming scanner). Microphone and location are switched off.
+- **HTTPS only,** plus the usual protective headers.
+
+`pnpm preview` applies the same headers locally, so you can check nothing breaks before you upload. Before a release, also run `pnpm audit`. Right now it reports four moderate warnings, all in packages that only the test tools use (they come in through `@vue/test-utils`). None of them end up on the website.
+
+## The desktop app
+
+Show the cube to your webcam one side at a time. The app reads the colours, lets you fix any it got wrong, and solves it.
+
+![The desktop app, partway through a solve](docs/images/solve.png)
 
 You need Python 3.10 or newer and a webcam. In PowerShell, from the project folder:
 
 ```powershell
 python -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r desktop/requirements.txt
+cd desktop
 python -m cube_solver
 ```
 
-If the wrong camera opens, pick another one from the **Camera** list at the bottom of the scan screen. Sides you've already captured are kept. To start with a different camera, run `python -m cube_solver --camera 1`. No webcam? Click **Enter colours by hand**.
-
-## Using it
+If the wrong camera opens, pick another from the **Camera** list at the bottom of the scan screen. Sides you've already captured are kept. No webcam? Click **Enter colours by hand**.
 
 ### 1. Scan the six sides
 
@@ -27,7 +105,7 @@ If the wrong camera opens, pick another one from the **Camera** list at the bott
 
 Hold a side up to the camera. Solid yellow rings mean the app has found the cube. Dashed white rings mean it hasn't, so either move closer or line the stickers up with the rings. Press **Space** to capture.
 
-The panel on the right tells you how to turn the cube for the next side. Follow it closely, because the way you hold each side matters. If you turn the cube the wrong way, or hold a side sideways, the app can often work that out and fix it. When it can't be sure, it asks you to check or scan again.
+The panel on the right tells you how to turn the cube for the next side. If you turn the cube the wrong way, or hold a side sideways, the app can often work that out and fix it. When it can't be sure, it asks you to check or scan again.
 
 ### 2. Check the colours
 
@@ -37,7 +115,19 @@ This is your cube unfolded flat. If a sticker is wrong, pick the right colour an
 
 ### 3. Follow the moves
 
-Hold the cube the way the panel says and don't change your grip. Press **Next move** (or the right arrow key) and copy what you see. The left arrow key goes back.
+Hold the cube the way the panel says and don't change your grip. Press **Next move** (or the right arrow key) and copy what you see.
+
+### How the scanning works
+
+**Finding the cube** (`vision.py`). OpenCV looks for edges in the picture and keeps the outlines that are roughly square. The app then looks for a 3×3 grid among them. It needs to see at least six stickers, and it can work out where the missing ones are.
+
+**Naming the colours** (`colors.py`). Orange under a warm lamp can look a lot like red. The trick is that centre stickers never move. Once all six sides are scanned, the app has one sample of each colour, on your cube, in your light. It matches every other sticker to those samples, using each colour exactly nine times. There's nothing to train or calibrate.
+
+The desktop app solves with the [kociemba](https://github.com/muodov/kociemba) Python library.
+
+Tests: `pip install -r desktop/requirements-dev.txt`, then `pytest` from `desktop/`. To recreate the pictures, run `python -m scripts.make_readme_images` from `desktop/`.
+
+## Reading the moves
 
 Each letter is a layer:
 
@@ -49,42 +139,32 @@ Each letter is a layer:
 | `R'` | Turn it a quarter turn counter-clockwise |
 | `R2` | Turn it halfway round |
 
-"Clockwise" always means as if you were looking straight at that side. That is why `L` and `B` can feel backwards from the front.
-
-## How it works
-
-**Finding the cube** (`vision.py`). OpenCV looks for edges in the picture and keeps the outlines that are roughly square. The app then looks for a 3×3 grid among them. It needs to see at least six stickers, and it can work out where the missing ones are. It takes the middle colour value from the centre of each sticker, so a bit of glare or a logo does little harm.
-
-**Naming the colours** (`colors.py`). This is the hard part, because orange under a warm lamp can look a lot like red. The trick is that centre stickers never move. Once all six sides are scanned, the app has one known sample of each colour, on your cube, in your light. It matches every other sticker to those samples, using each colour exactly nine times. There is nothing to train or calibrate.
-
-**Checking the cube is real** (`cube.py`). Having nine of each colour isn't enough. A white-yellow edge doesn't exist, and a single twisted corner can't be solved. The app checks for these and tells you what's wrong.
-
-**Solving** (`solver.py`). The [kociemba](https://github.com/muodov/kociemba) library finds a short solution, usually around 20 moves. The app plays the moves through on its own copy of the cube and only shows them if the cube ends up solved.
+"Clockwise" always means as if you were looking straight at that side. That's why `L` and `B` can feel backwards from the front.
 
 ## What's in the folder
 
 ```
-cube_solver/
-  vision.py        finds the cube in a picture
-  colors.py        decides which colour each sticker is
-  cube.py          the cube, its moves, and the "is this possible?" checks
-  solver.py        gets a solution and repairs scanning mistakes
-  ui/              the window: camera, three screens, drawing
-tests/             automatic checks, using computer-drawn cubes
-scripts/           recreates the pictures on this page
+solver/        Rust: the cube model, the "is this possible?" checks and both solvers
+  src/three/         the 3x3 two-phase solver
+  src/four/          the 4x4: centres, edge pairing, parity
+web/           the website (Vue, TypeScript, three.js)
+  public/_headers    security headers for the live site
+  src/solver/        talks to the Rust solver in a background worker
+  src/components/    the unfolded cube, colour picker, 3D cube and move player
+desktop/       the Python webcam app
+  cube_solver/       scanning, colours, solving and the window
+  tests/             automatic checks, using computer-drawn cubes
+  scripts/           recreates the pictures on this page and the solver's test data
+docs/          pictures, and the design notes for the website
 ```
 
-## Running the tests
+## What's next
 
-```powershell
-pip install -r requirements-dev.txt
-pytest
-```
-
-To recreate the pictures above, run `python -m scripts.make_readme_images`.
+- webcam scanning in the browser
+- 2x2 solving
+- a coach that watches your cube and checks each move as you make it
 
 ## Good to know
 
-- The scanner has been tested on computer-drawn cubes in neutral, warm, cool and dim light. Real rooms are messier, so use even light and avoid strong glare.
-- Cubes with black borders around the stickers are easiest to find. With a stickerless cube you may need to line it up with the dashed rings.
-- It only solves 3×3 cubes.
+- The website solves 3x3 and 4x4 cubes. The desktop app only scans and solves 3x3.
+- The desktop scanner has been tested on computer-drawn cubes in several kinds of light. Real rooms are messier, so use even light and avoid strong glare.
