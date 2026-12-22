@@ -15,9 +15,11 @@ It comes in two versions:
 
 1. **Pick the size** (3x3 or 4x4) and **enter the colours.** For a 3x3, hold your cube with white on top and green facing you. For a 4x4, any grip works, as long as you keep it. Pick a colour on the right, then click every sticker on the unfolded cube that has it. The counters show when you've placed every sticker of a colour (9 on a 3x3, 16 on a 4x4). No cube nearby? Press **Try a random cube**.
 
-   Or press **Scan with your camera**. Hold a side up anywhere in the picture and keep it still for a moment. The site finds the cube, reads it and moves on to the next side by itself, and the screen tells you how to turn the cube. Afterwards you land back here with every colour filled in, and any the scanner wasn't sure about outlined.
+   Or press **Scan with your camera**. Hold a side up anywhere in the picture and keep it still for a moment. The site finds the cube, reads it and moves on to the next side by itself. A small 3D cube next to the camera fills in with your colours and shows how to turn the cube for the next side. Don't worry about getting the order or the angle right: once all six sides are in, the site works out where each one goes. Tap any side you've captured to scan just that one again. Afterwards you land back here with every colour filled in, and any the scanner wasn't sure about outlined. If the colours can't make a real cube, the site says which side to scan again.
 2. **Press Solve.** If the colours describe a cube that can't exist (say, a corner twisted in place), the site tells you what's wrong instead.
-3. **Follow the moves.** The big tile shows the move and the sentence next to it says how. On a 3x3 the tile has the colour of the side you turn. Press **Next move** or the right arrow key, and the 3D cube turns that layer for you. Drag the cube to look around it.
+3. **Follow the moves.** The big tile shows the move and the sentence next to it says how. On a 3x3 the tile has the colour of the side you turn. Press **Next move** or the right arrow key, and the 3D cube turns that layer for you. Drag the cube to look around it. **Play** goes through the moves by itself, at 0.5x to 4x speed.
+
+The site remembers where you are, so a refresh doesn't lose your scan or your place in the solution. That's kept in your browser only. **Start over** forgets it.
 
 ![Entering the colours](docs/images/web-enter.png)
 
@@ -34,7 +36,7 @@ For each step, the solver has tables that say "from here, you need at least this
 
 Some numbers from this laptop:
 
-- the solver and scanner are 92 KB to download together (compressed)
+- the solver and scanner are about 100 KB to download together (compressed)
 - it builds its tables in about half a second when the page opens
 - on fully scrambled cubes it averages 20.1 moves and about 15 ms per solve
 
@@ -48,9 +50,11 @@ Before showing a solution, the site plays it through on its own copy of your cub
 
 Your browser hands small camera pictures to the same background worker that does the solving. OpenCV would be a download of several megabytes, so the scanner is written in Rust instead:
 
+Phones often have several back cameras, and the ultra wide one is blurry up close. The site picks the main one by its name, and remembers it if you choose another.
+
 1. **Finding the cube.** Every sticker is a patch of one flat colour with an edge around it. The scanner looks for square-ish patches like that and tries to fit them into a 3x3 or 4x4 grid, which can be anywhere in the picture and tilted. It needs to see two thirds of the stickers and works out where the others are. Once the same new side has been held still for four pictures in a row, it's captured. If no cube turns up for a few seconds, dashed rings appear so you can line it up by hand.
 2. **Naming the colours.** The centres never move, so they show what each colour looks like on your cube, in your light. Every other sticker is matched to them, nine of each.
-3. **Fixing mistakes.** If you held a side sideways or turned the cube the wrong way, it works out what you meant. If more than one answer fits, it asks you to scan again.
+3. **Putting the sides together.** The front stays as you scanned it. The other five sides could be in any of 120 orders, each turned 4 ways, so there are 122,880 ways to build the cube. A quick look at the eight corners rules out almost all of them, and the few left get the full check. Of the ones that make a real cube, the site keeps the one closest to the order it asked for. This takes a fraction of a second. If none fits, it looks at the broken corners and points at the side with the sticker it was least sure of.
 
 ### How the 4x4 is solved
 
