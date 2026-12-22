@@ -87,12 +87,7 @@ pub fn classify(samples: &[[u8; 3]; 54]) -> Classification {
         }
     }
 
-    let mut confidence = [0f32; 54];
-    for i in 0..54 {
-        let own = distance(lab[i], references[labels[i]]);
-        let runner_up = (0..6).filter(|&c| c != labels[i]).map(|c| distance(lab[i], references[c])).fold(f64::MAX, f64::min);
-        confidence[i] = ((runner_up - own) / (runner_up + own + 1e-6)).clamp(0.0, 1.0) as f32;
-    }
+    let confidence = std::array::from_fn(|i| certainty(lab[i], &references, labels[i]));
 
     let palette_lab: Vec<[f64; 3]> = PALETTE.iter().map(|&(_, rgb)| to_lab(rgb)).collect();
     let cost: Vec<Vec<f64>> =
@@ -104,4 +99,66 @@ pub fn classify(samples: &[[u8; 3]; 54]) -> Classification {
         names: [0, 1, 2, 3, 4, 5].map(|face| PALETTE[chosen[face]].0),
         confidence,
     }
+}
+
+/// How much the light tints each channel. Used as starting guesses for a 4x4.
+const LIGHTS: [[f64; 3]; 4] = [[1.0, 1.0, 1.0], [1.0, 0.85, 0.65], [0.8, 0.92, 1.0], [1.0, 0.92, 0.82]];
+
+/// Classify the 96 stickers of a 4x4, given side by side in U R F D L B order.
+///
+/// A 4x4 has no fixed centres to compare with. Instead this starts from typical
+/// sticker colours, tries them under a few kinds of light, and keeps the one that
+/// explains the stickers best when every colour is used exactly 16 times.
+/// The letters stand for the usual colours: U white, R red, F green, D yellow,
+/// L orange, B blue. Returns them with a confidence for each sticker.
+pub fn classify4(samples: &[[u8; 3]; 96]) -> (String, Vec<f32>) {
+    const NAMES: [&str; 6] = ["white", "red", "green", "yellow", "orange", "blue"];
+    let typical = NAMES.map(|name| PALETTE.iter().find(|(n, _)| *n == name).unwrap().1);
+    let lab: Vec<[f64; 3]> = samples.iter().map(|&c| to_lab(c)).collect();
+    // A dim room lowers everything, so match the brightness of the brightest stickers.
+    let mut peaks: Vec<u8> = samples.iter().map(|c| *c.iter().max().unwrap()).collect();
+    peaks.sort_unstable();
+    let brightness = peaks[peaks.len() * 9 / 10] as f64 / 245.0;
+
+    let mut best: Option<(f64, Vec<usize>, Vec<[f64; 3]>)> = None;
+    for light in LIGHTS {
+        let expected = typical.map(|rgb| to_lab([0, 1, 2].map(|c| (rgb[c] as f64 * light[c] * brightness).min(255.0) as u8)));
+        let mut references = expected.to_vec();
+        let mut labels = vec![usize::MAX; 96];
+        for _ in 0..8 {
+            let cost: Vec<Vec<f64>> = lab
+                .iter()
+                .map(|&sticker| (0..96).map(|slot| distance(sticker, references[slot / 16]).powi(2)).collect())
+                .collect();
+            let updated: Vec<usize> = best_assignment(&cost).into_iter().map(|slot| slot / 16).collect();
+            if updated == labels {
+                break;
+            }
+            labels = updated;
+            references = (0..6)
+                .map(|colour| {
+                    let members: Vec<&[f64; 3]> = (0..96).filter(|&i| labels[i] == colour).map(|i| &lab[i]).collect();
+                    [0, 1, 2].map(|c| median(members.iter().map(|m| m[c]).collect()))
+                })
+                .collect();
+        }
+        // How far the stickers are from their colour, and those colours from what this light should give.
+        let spread: f64 = (0..96).map(|i| distance(lab[i], references[labels[i]]).powi(2)).sum();
+        let drift: f64 = (0..6).map(|c| distance(references[c], expected[c]).powi(2)).sum();
+        let score = spread + drift;
+        if best.as_ref().is_none_or(|(lowest, _, _)| score < *lowest) {
+            best = Some((score, labels, references));
+        }
+    }
+    let (_, labels, references) = best.unwrap();
+    let confidence = (0..96).map(|i| certainty(lab[i], &references, labels[i])).collect();
+    (labels.iter().map(|&l| FACES[l] as char).collect(), confidence)
+}
+
+/// 0 (as close to another colour) to 1 (nothing else is near).
+fn certainty(sticker: [f64; 3], references: &[[f64; 3]], label: usize) -> f32 {
+    let own = distance(sticker, references[label]);
+    let runner_up =
+        (0..6).filter(|&c| c != label).map(|c| distance(sticker, references[c])).fold(f64::MAX, f64::min);
+    ((runner_up - own) / (runner_up + own + 1e-6)).clamp(0.0, 1.0) as f32
 }

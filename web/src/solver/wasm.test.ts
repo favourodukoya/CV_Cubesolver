@@ -90,8 +90,19 @@ describe('solver compiled to WebAssembly', () => {
   it('straightens a side that was scanned sideways', () => {
     const state = scrambles.find((s) => s.scramble.split(' ').length >= 25)!.state
     const top = [6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => state[i]).join('')
-    const result = JSON.parse(repair(top + state.slice(9)))
+    const result = JSON.parse(repair(3, top + state.slice(9)))
     expect(result).toEqual({ state, fixed: 'A side was scanned sideways and has been corrected.', swappedSides: false })
-    expect(JSON.parse(repair(state)).fixed).toBeNull()
+    expect(JSON.parse(repair(3, state)).fixed).toBeNull()
+  })
+
+  it('names the colours of a scanned 4x4 and straightens a sideways side', () => {
+    const rgb = { U: [242, 242, 238], R: [200, 35, 45], F: [30, 155, 85], D: [250, 210, 40], L: [250, 125, 30], B: [35, 90, 200] }
+    const solved = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
+    const state = apply(4, solved, "Rw U2 r' F Dw2 l B' u R2 f' D Lw2 b U' d2 F2")
+    const top = Array.from({ length: 16 }, (_, i) => state[(3 - (i % 4)) * 4 + Math.floor(i / 4)]).join('')
+    const samples = new Uint8Array([...(top + state.slice(16))].flatMap((letter) => rgb[letter as keyof typeof rgb]))
+    const read = JSON.parse(classify(samples))
+    expect(read.state).toBe(top + state.slice(16))
+    expect(JSON.parse(repair(4, read.state)).state).toBe(state)
   })
 })

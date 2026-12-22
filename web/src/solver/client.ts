@@ -89,14 +89,14 @@ export class SolverClient {
     return JSON.parse(await this.ask({ kind: 'readFace', n, pixels, width, height }, [pixels.buffer]))
   }
 
-  /** Name the colours of a whole scanned 3x3: 54 colours, sides in U R F D L B order. */
+  /** Name the colours of a whole scanned cube: 54 colours for a 3x3, 96 for a 4x4, sides in U R F D L B order. */
   async classify(colours: [number, number, number][]): Promise<ScannedCube> {
     return JSON.parse(await this.ask({ kind: 'classify', pixels: new Uint8Array(colours.flat()) }))
   }
 
   /** Undo a side held sideways or a cube turned the wrong way. Rejects if the cube still can't exist. */
-  async repair(state: string): Promise<Repair> {
-    return JSON.parse(await this.ask({ kind: 'repair', state }))
+  async repair(n: number, state: string): Promise<Repair> {
+    return JSON.parse(await this.ask({ kind: 'repair', n, state }))
   }
 
   private ask(question: Question, transfer: Transferable[] = []): Promise<any> {

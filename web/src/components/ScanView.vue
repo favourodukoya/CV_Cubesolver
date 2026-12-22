@@ -1,19 +1,18 @@
 <script setup lang="ts">
-// Scan a 3x3 with the webcam, one side at a time.
+// Scan a 3x3 or 4x4 with the webcam. Hold a side anywhere in view and it's captured by itself.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import CubeNet from './CubeNet.vue'
 import { cameraProblem, grabFrame, listCameras, openCamera, stopCamera, type Camera } from '../lib/camera'
 import { FACES, SIDE_WORDS, type FaceLetter } from '../lib/colors'
+import { sameSide, type Rgb } from '../lib/sides'
 import type { FaceReading, SolverClient } from '../solver/client'
 
-type Rgb = [number, number, number]
-
-const props = defineProps<{ client: Pick<SolverClient, 'readFace'> }>()
+const props = defineProps<{ n: number; client: Pick<SolverClient, 'readFace'> }>()
 const emit = defineEmits<{ done: [colours: Rgb[]]; cancel: [] }>()
 
 // Each step is one simple turn from the last.
 const STEPS: { side: FaceLetter; title: string; help: string }[] = [
-  { side: 'F', title: 'Front', help: 'Pick any side to be the front and show it to the camera. Remember which colour is on top.' },
+  { side: 'F', title: 'Front', help: 'Pick any side to be the front and hold it up anywhere in view. It gets captured by itself. Remember which colour is on top.' },
   { side: 'R', title: 'Right side', help: 'Keep the top on top. Turn the whole cube a quarter turn clockwise, as seen from above.' },
   { side: 'B', title: 'Back', help: 'Same again: a quarter turn clockwise, top still on top.' },
   { side: 'L', title: 'Left side', help: 'One more quarter turn clockwise.' },
@@ -25,8 +24,10 @@ const STEPS: { side: FaceLetter; title: string; help: string }[] = [
   { side: 'D', title: 'Bottom', help: 'Tip it the other way: the bottom faces the camera and the front faces the ceiling.' },
 ]
 const MS_BETWEEN_READINGS = 120
-/** Two centres closer than this are probably the same side twice. */
-const SAME_COLOUR = 15
+/** Readings in a row that must agree before a side is captured by itself (about half a second). */
+const STEADY_READINGS = 4
+/** Readings in a row without a cube before the line-up rings appear as a way out (about six seconds). */
+const LOST_READINGS = 45
 
 const video = ref<HTMLVideoElement>()
 const cameras = ref<Camera[]>([])
@@ -36,16 +37,33 @@ const warning = ref('')
 const reading = shallowRef<FaceReading | null>(null)
 const frame = ref({ width: 640, height: 480 })
 const captured = ref<Rgb[][]>([]) // in STEPS order
+const lost = ref(0) // readings in a row without a cube
+const steady = ref(0) // readings in a row that show the same side, held still
+/** The side in view, if it's one we already have. */
+const seen = ref<FaceLetter | null>(null)
+/** A side just undone. It's left alone until it leaves the picture, so it isn't captured again at once. */
+let undone: Rgb[] | null = null
 
 const step = computed(() => STEPS[Math.min(captured.value.length, 5)])
+const showGuide = computed(() => lost.value >= LOST_READINGS)
+const canCapture = computed(() => !!reading.value && (reading.value.detected || showGuide.value))
+const hint = computed(() => {
+  if (reading.value?.detected) {
+    if (seen.value) return `Got the ${SIDE_WORDS[seen.value]} side. Now turn the cube to the next one.`
+    return steady.value ? 'Hold still...' : 'Found your cube.'
+  }
+  if (showGuide.value) return "Can't find the cube. Try more light or a plainer background, or line it up with the dashed rings and press Capture."
+  return 'Looking for your cube. Hold it anywhere in the picture.'
+})
 const netColours = computed(() => {
   const bySide = new Map(captured.value.map((colours, i) => [STEPS[i].side, colours]))
-  return FACES.flatMap((side) => bySide.get(side)?.map((rgb) => `rgb(${rgb.join()})`) ?? Array(9).fill(undefined))
+  return FACES.flatMap((side) => bySide.get(side)?.map((rgb) => `rgb(${rgb.join()})`) ?? Array(props.n * props.n).fill(undefined))
 })
 
 let stream: MediaStream | undefined
 /** Goes up whenever the camera changes or the screen closes, so older work knows to stop. */
 let session = 0
+let capturing = false
 
 async function start(id?: string) {
   stop()
@@ -73,18 +91,48 @@ async function readPictures(current: number) {
     const picture = grabFrame(video.value!)
     if (picture) {
       const { width, height } = picture
-      const result = await props.client.readFace(3, picture)
+      const result = await props.client.readFace(props.n, picture)
       if (current !== session) return
       frame.value = { width, height }
-      reading.value = result
+      watchSide(result)
     }
     await new Promise((resume) => setTimeout(resume, MS_BETWEEN_READINGS))
   }
 }
 
+/** Follow what's in view, and keep a new side once it has been held still for a moment. */
+function watchSide(now: FaceReading) {
+  const before = reading.value
+  reading.value = now
+  if (!now.detected) {
+    lost.value++
+    steady.value = 0
+    seen.value = null
+    undone = null
+    return
+  }
+  lost.value = 0
+  if (capturing || captured.value.length === 6) return
+  const known = captured.value.findIndex((side) => sameSide(side, now.colours))
+  seen.value = known < 0 ? null : STEPS[known].side
+  if (known >= 0 || (undone && sameSide(undone, now.colours))) {
+    steady.value = 0
+    return
+  }
+  const held =
+    !!before?.detected &&
+    sameSide(before.colours, now.colours) &&
+    now.centres.every(([x, y], i) => Math.hypot(x - before.centres[i][0], y - before.centres[i][1]) < now.pitch * 0.3)
+  steady.value = held ? steady.value + 1 : 1
+  if (steady.value >= STEADY_READINGS) keep(now.colours)
+}
+
 function stop() {
   session++
   reading.value = null
+  lost.value = 0
+  steady.value = 0
+  seen.value = null
   if (stream) stopCamera(stream)
   stream = undefined
 }
@@ -94,20 +142,41 @@ function fail(message: string) {
   problem.value = message
 }
 
-function capture() {
-  if (!reading.value || captured.value.length === 6) return
-  const colours = reading.value.colours
-  const twin = captured.value.findIndex((other) => Math.hypot(...other[4].map((c, i) => c - colours[4][i])) < SAME_COLOUR)
+/** Take a fresh picture and keep it. The rings can lag behind on a slow computer. */
+async function capture() {
+  if (!canCapture.value || capturing || captured.value.length === 6) return
+  const picture = grabFrame(video.value!)
+  if (!picture) return
+  const current = session
+  capturing = true
+  try {
+    const fresh = await props.client.readFace(props.n, picture)
+    if (current !== session) return // the camera changed or the screen closed meanwhile
+    reading.value = fresh
+    keep(fresh.colours)
+  } catch (error) {
+    if (current === session) fail(cameraProblem(error))
+  } finally {
+    capturing = false
+  }
+}
+
+function keep(colours: Rgb[]) {
+  const twin = captured.value.findIndex((side) => sameSide(side, colours))
   captured.value = [...captured.value, colours]
+  steady.value = 0
+  undone = null
+  seen.value = STEPS[captured.value.length - 1].side
   warning.value =
-    twin < 0 ? ''
-    : `That centre looks the same as the ${SIDE_WORDS[STEPS[twin].side]} one. If you forgot to turn the cube, undo.`
+    twin < 0 ? '' : `That looks the same as the ${SIDE_WORDS[STEPS[twin].side]} side. If you forgot to turn the cube, undo.`
   if (captured.value.length === 6) {
     emit('done', FACES.flatMap((side) => captured.value[STEPS.findIndex((s) => s.side === side)]))
   }
 }
 
 function undo() {
+  undone = captured.value.at(-1) ?? null
+  seen.value = null
   captured.value = captured.value.slice(0, -1)
   warning.value = ''
 }
@@ -134,14 +203,14 @@ onBeforeUnmount(() => {
     <section class="stage">
       <div class="view" :style="{ aspectRatio: `${frame.width} / ${frame.height}` }">
         <video ref="video" muted playsinline />
-        <!-- Rings on the nine spots being read: solid when the cube is found, dashed for the guide. -->
-        <svg v-if="reading" :viewBox="`0 0 ${frame.width} ${frame.height}`" :class="{ found: reading.detected }" aria-hidden="true">
+        <!-- Rings on the stickers: solid when the cube is found, dashed to line it up by hand. -->
+        <svg v-if="reading && (reading.detected || showGuide)" :viewBox="`0 0 ${frame.width} ${frame.height}`" :class="{ found: reading.detected, got: seen }" aria-hidden="true">
           <g v-for="([x, y], i) in reading.centres" :key="i">
             <circle class="halo" :cx="x" :cy="y" :r="reading.pitch * 0.24" />
             <circle class="ring" :cx="x" :cy="y" :r="reading.pitch * 0.24" />
           </g>
         </svg>
-        <p v-else-if="!problem" class="waiting">Starting the camera...</p>
+        <p v-else-if="!reading && !problem" class="waiting">Starting the camera...</p>
       </div>
       <p class="privacy">The video stays on your device.</p>
     </section>
@@ -151,14 +220,12 @@ onBeforeUnmount(() => {
         <p class="count">Side {{ Math.min(captured.length + 1, 6) }} of 6</p>
         <h2>{{ step.title }}</h2>
         <p>{{ step.help }}</p>
-        <p v-if="reading" class="hint">
-          {{ reading.detected ? 'Found your cube. Capture this side when it looks right.' : 'Line the stickers up with the dashed rings, or move closer.' }}
-        </p>
       </div>
-      <CubeNet class="progress" :n="3" :state="'?'.repeat(54)" :names="{}" :colours="netColours" aria-hidden="true" />
+      <p v-if="reading" class="hint" role="status" data-test="hint">{{ hint }}</p>
+      <CubeNet class="progress" :n="n" :state="'?'.repeat(6 * n * n)" :names="{}" :colours="netColours" aria-hidden="true" />
       <p v-if="problem || warning" class="problem" role="alert">{{ problem || warning }}</p>
       <button v-if="problem" type="button" class="primary" data-test="retry" @click="start(cameraId || undefined)">Try again</button>
-      <button type="button" class="primary" data-test="capture" :disabled="!reading" @click="capture">Capture (Space)</button>
+      <button type="button" class="primary" data-test="capture" :disabled="!canCapture" @click="capture">Capture now (Space)</button>
       <div class="secondary">
         <button type="button" data-test="undo" :disabled="!captured.length" @click="undo">Undo last side</button>
         <button type="button" data-test="by-hand" @click="emit('cancel')">Enter by hand</button>
@@ -214,6 +281,10 @@ circle {
 .found .ring {
   stroke-width: 4;
   stroke-dasharray: none;
+}
+
+.got .ring {
+  stroke: #4ade80;
 }
 
 .waiting {

@@ -126,24 +126,33 @@ pub fn read_face(n: usize, rgba: &[u8], width: usize, height: usize) -> Result<S
 /// Stickers less certain than this are pointed out for a second look.
 const DOUBTFUL_BELOW: f32 = 0.25;
 
-/// Name the colours of a scanned 3x3 from 54 RGB samples in a row (U R F D L B). Returns JSON:
+/// Name the colours of a scanned cube from its RGB samples in a row (U R F D L B): 54 for a
+/// 3x3, 96 for a 4x4. Returns JSON:
 /// `{"state": "...", "names": {"U": "white", ...}, "doubtful": [sticker numbers]}`.
 #[wasm_bindgen]
 pub fn classify(samples: &[u8]) -> Result<String, JsError> {
-    let colours: &[[u8; 3]; 54] =
-        samples.as_chunks().0.try_into().map_err(|_| JsError::new("A scanned 3x3 needs exactly 54 colours."))?;
-    let result = scan::colours::classify(colours);
+    let (colours, _) = samples.as_chunks::<3>();
+    let (state, names, confidence) = if let Ok(colours) = colours.try_into() {
+        let result = scan::colours::classify(colours);
+        (result.state, result.names, result.confidence.to_vec())
+    } else if let Ok(colours) = colours.try_into() {
+        let (state, confidence) = scan::colours::classify4(colours);
+        (state, ["white", "red", "green", "yellow", "orange", "blue"], confidence)
+    } else {
+        return Err(JsError::new("A scan needs exactly 54 colours for a 3x3, or 96 for a 4x4."));
+    };
     let names: Vec<String> =
-        "URFDLB".chars().zip(result.names).map(|(side, name)| format!("\"{side}\":\"{name}\"")).collect();
-    let doubtful: Vec<usize> = (0..54).filter(|&i| result.confidence[i] < DOUBTFUL_BELOW).collect();
-    Ok(format!("{{\"state\":\"{}\",\"names\":{{{}}},\"doubtful\":{doubtful:?}}}", result.state, names.join(",")))
+        "URFDLB".chars().zip(names).map(|(side, name)| format!("\"{side}\":\"{name}\"")).collect();
+    let doubtful: Vec<usize> = (0..confidence.len()).filter(|&i| confidence[i] < DOUBTFUL_BELOW).collect();
+    Ok(format!("{{\"state\":\"{state}\",\"names\":{{{}}},\"doubtful\":{doubtful:?}}}", names.join(",")))
 }
 
-/// Fix a scanned 3x3 with a sideways side or a wrong turn direction. Returns JSON:
+/// Fix a scanned cube with a sideways side or a wrong turn direction. Returns JSON:
 /// `{"state": "...", "fixed": "what was corrected" or null, "swappedSides": false}`.
 #[wasm_bindgen]
-pub fn repair(state: &str) -> Result<String, JsError> {
-    let result = scan::repair::repair(state).map_err(|message| JsError::new(&message))?;
+pub fn repair(n: usize, state: &str) -> Result<String, JsError> {
+    supported(n).map_err(|message| JsError::new(&message))?;
+    let result = scan::repair::repair(n, state).map_err(|message| JsError::new(&message))?;
     let fixed = result.fixed.map_or("null".to_string(), |text| format!("\"{text}\""));
     Ok(format!("{{\"state\":\"{}\",\"fixed\":{fixed},\"swappedSides\":{}}}", result.state, result.swapped_sides))
 }

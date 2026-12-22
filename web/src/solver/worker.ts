@@ -34,7 +34,7 @@ function answer({ kind, n, state, moves, pixels, width, height }: Request) {
     case 'classify':
       return classify(pixels!)
     case 'repair':
-      return repair(state!)
+      return repair(n!, state!)
   }
 }
 

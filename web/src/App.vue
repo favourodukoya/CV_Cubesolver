@@ -87,11 +87,11 @@ async function onScanned(colours: [number, number, number][]) {
     names.value = scanned.names
     doubtful.value = scanned.doubtful
     screen.value = 'enter'
-    const result = await client.repair(scanned.state)
+    const result = await client.repair(n.value, scanned.state)
     if (!result.fixed) return
     state.value = result.state
     note.value = result.fixed
-    if (result.swappedSides) {
+    if (result.swappedSides && n.value === 3) {
       // Right (stickers 9-17) and left (36-44) traded places, and so did their colours.
       const { R, L } = scanned.names
       names.value = { ...scanned.names, R: L, L: R }
@@ -204,7 +204,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <p class="tagline">Solve a 3x3 in about 20 moves, or a 4x4 in about 130. Everything runs in your browser.</p>
   </header>
 
-  <ScanView v-if="screen === 'scan'" :client="client" @done="onScanned" @cancel="screen = 'enter'" />
+  <ScanView v-if="screen === 'scan'" :n="n" :client="client" @done="onScanned" @cancel="screen = 'enter'" />
 
   <main v-else-if="screen === 'enter'" class="layout">
     <section class="stage">
@@ -224,7 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </button>
       </div>
       <h2>Enter your cube's colours</h2>
-      <button v-if="n === 3" type="button" class="primary" data-test="scan" :disabled="!ready" @click="screen = 'scan'">
+      <button type="button" class="primary" data-test="scan" :disabled="!ready" @click="screen = 'scan'">
         Scan with your camera
       </button>
       <p v-if="n === 3">

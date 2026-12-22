@@ -21,7 +21,7 @@ function fakeClient(answer: Partial<Solution> = {}) {
     prepare: vi.fn(() => new Promise<number>((resolve) => (finishPreparing = resolve))),
     readFace: vi.fn(),
     classify: vi.fn(async () => ({ state: SOLVED, names: { ...SCANNED_NAMES }, doubtful: [10] })),
-    repair: vi.fn(async (state: string) => ({ state, fixed: null as string | null, swappedSides: false })),
+    repair: vi.fn(async (_n: number, state: string) => ({ state, fixed: null as string | null, swappedSides: false })),
     finishPreparing: () => finishPreparing(9),
   }
 }
@@ -217,5 +217,25 @@ describe('App', () => {
     const app = await scan(client)
     expect(app.find('[role="alert"]').text()).toContain('One edge is flipped in place.')
     expect(app.text()).toContain('9/9')
+  })
+
+  it('scans a 4x4 as well', async () => {
+    const client = fakeClient()
+    const solved4 = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
+    client.classify.mockResolvedValue({ state: solved4, names: { ...SCANNED_NAMES }, doubtful: [] })
+    client.markReady()
+    const app = mount(App, { props: { client }, global: { stubs: { ScanView: { name: 'ScanView', props: ['n'], template: '<div />', emits: ['done'] } } } })
+    await flushPromises()
+    await app.find('[data-size="4"]').trigger('click')
+    client.finishPreparing()
+    await flushPromises()
+    await app.find('[data-test="scan"]').trigger('click')
+    await flushPromises()
+    const view = app.findComponent({ name: 'ScanView' })
+    expect(view.props('n')).toBe(4)
+    view.vm.$emit('done', Array(96).fill([1, 2, 3]))
+    await flushPromises()
+    expect(client.repair).toHaveBeenCalledWith(4, solved4)
+    expect(app.text()).toContain('16/16')
   })
 })
