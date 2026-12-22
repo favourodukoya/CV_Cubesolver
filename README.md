@@ -4,8 +4,8 @@ Tell it what your scrambled Rubik's cube looks like and it works out a solution,
 
 It comes in two versions:
 
-- **The website** (`web/` and `solver/`). You click in the colours and follow the moves. It runs entirely in your browser, so there's nothing to install and nothing is sent anywhere.
-- **The desktop app** (`desktop/`). It reads the colours from your webcam. It's written in Python and is where the camera work happens for now.
+- **The website** (`web/` and `solver/`). You scan the cube with your webcam or click in the colours, then follow the moves. It runs entirely in your browser, so there's nothing to install, and your camera picture never leaves your device.
+- **The desktop app** (`desktop/`). The original Python version. It scans and solves 3x3 cubes with your webcam.
 
 ![The website, partway through a solve](docs/images/web-solve.png)
 
@@ -14,6 +14,8 @@ It comes in two versions:
 ### Using it
 
 1. **Pick the size** (3x3 or 4x4) and **enter the colours.** For a 3x3, hold your cube with white on top and green facing you. For a 4x4, any grip works, as long as you keep it. Pick a colour on the right, then click every sticker on the unfolded cube that has it. The counters show when you've placed every sticker of a colour (9 on a 3x3, 16 on a 4x4). No cube nearby? Press **Try a random cube**.
+
+   Or press **Scan with your camera**. Hold a side up anywhere in the picture and keep it still for a moment. The site finds the cube, reads it and moves on to the next side by itself, and the screen tells you how to turn the cube. Afterwards you land back here with every colour filled in, and any the scanner wasn't sure about outlined.
 2. **Press Solve.** If the colours describe a cube that can't exist (say, a corner twisted in place), the site tells you what's wrong instead.
 3. **Follow the moves.** The big tile shows the move and the sentence next to it says how. On a 3x3 the tile has the colour of the side you turn. Press **Next move** or the right arrow key, and the 3D cube turns that layer for you. Drag the cube to look around it.
 
@@ -32,11 +34,23 @@ For each step, the solver has tables that say "from here, you need at least this
 
 Some numbers from this laptop:
 
-- the solver is 54 KB to download (compressed), for both sizes
+- the solver and scanner are 92 KB to download together (compressed)
 - it builds its tables in about half a second when the page opens
 - on fully scrambled cubes it averages 20.1 moves and about 15 ms per solve
 
 Before showing a solution, the site plays it through on its own copy of your cube and checks the cube ends up solved.
+
+### How the scanning works
+
+![Scanning the third side in the browser](docs/images/web-scan.png)
+
+(The cube in this picture is computer-drawn.)
+
+Your browser hands small camera pictures to the same background worker that does the solving. OpenCV would be a download of several megabytes, so the scanner is written in Rust instead:
+
+1. **Finding the cube.** Every sticker is a patch of one flat colour with an edge around it. The scanner looks for square-ish patches like that and tries to fit them into a 3x3 or 4x4 grid, which can be anywhere in the picture and tilted. It needs to see two thirds of the stickers and works out where the others are. Once the same new side has been held still for four pictures in a row, it's captured. If no cube turns up for a few seconds, dashed rings appear so you can line it up by hand.
+2. **Naming the colours.** The centres never move, so they show what each colour looks like on your cube, in your light. Every other sticker is matched to them, nine of each.
+3. **Fixing mistakes.** If you held a side sideways or turned the cube the wrong way, it works out what you meant. If more than one answer fits, it asks you to scan again.
 
 ### How the 4x4 is solved
 
@@ -76,7 +90,7 @@ There's no server code and no database, so there's nothing on a server to break 
 
 - **Content Security Policy:** the page can only load scripts, styles and fonts from its own address. It can't load anything from other sites, and it allows WebAssembly and nothing else that runs code.
 - **No embedding:** other sites can't put the page inside a frame. This stops clickjacking.
-- **Camera access:** only the page itself may ask for the camera (for the upcoming scanner). Microphone and location are switched off.
+- **Camera access:** only the page itself may ask for the camera, and it switches off when you leave the scan screen. Microphone and location are switched off.
 - **HTTPS only,** plus the usual protective headers.
 
 `pnpm preview` applies the same headers locally, so you can check nothing breaks before you upload. Before a release, also run `pnpm audit`. Right now it reports four moderate warnings, all in packages that only the test tools use (they come in through `@vue/test-utils`). None of them end up on the website.
@@ -147,6 +161,7 @@ Each letter is a layer:
 solver/        Rust: the cube model, the "is this possible?" checks and both solvers
   src/three/         the 3x3 two-phase solver
   src/four/          the 4x4: centres, edge pairing, parity
+  src/scan/          finding the cube in a camera picture and naming its colours
 web/           the website (Vue, TypeScript, three.js)
   public/_headers    security headers for the live site
   src/solver/        talks to the Rust solver in a background worker
@@ -160,11 +175,11 @@ docs/          pictures, and the design notes for the website
 
 ## What's next
 
-- webcam scanning in the browser
 - 2x2 solving
 - a coach that watches your cube and checks each move as you make it
 
 ## Good to know
 
-- The website solves 3x3 and 4x4 cubes. The desktop app only scans and solves 3x3.
-- The desktop scanner has been tested on computer-drawn cubes in several kinds of light. Real rooms are messier, so use even light and avoid strong glare.
+- The website scans and solves 3x3 and 4x4 cubes. The desktop app only handles 3x3.
+- Both scanners have been tested on computer-drawn cubes in several kinds of light. Real rooms are messier, so use even light and avoid strong glare.
+- The website can also find stickerless cubes. In the desktop app, line a stickerless cube up with the dashed rings.

@@ -16,3 +16,6 @@ node_modules/
 web/dist/
 web/src/solver/pkg/
 solver/target/
+
+# Local files from the deploy tool
+.wrangler/

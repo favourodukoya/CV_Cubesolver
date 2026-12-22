@@ -1,0 +1,7 @@
+{
+  // A static site: only the files in dist/, no server code.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "cube-solver",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist" }
+}
