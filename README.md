@@ -1,6 +1,6 @@
 # Cube Solver
 
-Tell it what your scrambled Rubik's cube looks like and it works out a solution, then walks you through it one move at a time on a 3D cube. It solves 3x3 cubes in about 20 moves and 4x4 cubes in about 130.
+Tell it what your scrambled Rubik's cube looks like and it works out a solution, then walks you through it one move at a time on a 3D cube. It solves 3x3 cubes in about 20 moves and 4x4 cubes in about 80.
 
 It comes in two versions:
 
@@ -36,9 +36,11 @@ For each step, the solver has tables that say "from here, you need at least this
 
 Some numbers from this laptop:
 
-- the solver and scanner are about 100 KB to download together (compressed)
+- the solver and scanner are about 110 KB to download together (compressed)
 - it builds its tables in about half a second when the page opens
 - on fully scrambled cubes it averages 20.1 moves and about 15 ms per solve
+
+**Short shuffles.** The two-phase method stops at its first answer of 20 moves or fewer, so a cube you'd only turned twice used to come back as a 9-move solution. Now, before either solver runs, the site checks whether the cube can be solved in 6 moves or fewer. It turns your cube up to 3 moves forward, and a solved cube up to 3 moves, and looks for a position both reach. Doing your 3 and then undoing the solved cube's 3 solves it. Searching from both ends keeps it small: on a 4x4, about 100,000 positions a side, against billions for a plain 6-move search. It always finds the shortest way, and it adds a few milliseconds on a 3x3 and about 50 ms on a 4x4.
 
 Before showing a solution, the site plays it through on its own copy of your cube and checks the cube ends up solved.
 
@@ -52,7 +54,7 @@ Your browser hands small camera pictures to the same background worker that does
 
 Phones often have several back cameras, and the ultra wide one is blurry up close. The site picks the main one by its name, and remembers it if you choose another.
 
-1. **Finding the cube.** Every sticker is a patch of one flat colour with an edge around it. The scanner looks for square-ish patches like that and tries to fit them into a 3x3 or 4x4 grid, which can be anywhere in the picture and tilted. It needs to see two thirds of the stickers and works out where the others are. Once the same new side has been held still for four pictures in a row, it's captured. If no cube turns up for a few seconds, dashed rings appear so you can line it up by hand.
+1. **Finding the cube.** Every sticker is a patch of one flat colour with an edge around it. The scanner looks for square-ish patches like that and tries to fit them into a 3x3 or 4x4 grid, which can be anywhere in the picture and tilted. The grid allows for perspective: a side held below eye level leans back, so its far stickers look smaller and closer together. (Before this, a 4x4 leaning back even a little was never found, because its outer stickers drifted too far from a flat grid.) It needs to see two thirds of the stickers and works out where the others are. Once the same new side has been held still for four pictures in a row, it's captured. If no cube turns up for a few seconds, dashed rings appear so you can line it up by hand.
 2. **Naming the colours.** The centres never move, so they show what each colour looks like on your cube, in your light. Every other sticker is matched to them, nine of each.
 3. **Putting the sides together.** The front stays as you scanned it. The other five sides could be in any of 120 orders, each turned 4 ways, so there are 122,880 ways to build the cube. A quick look at the eight corners rules out almost all of them, and the few left get the full check. Of the ones that make a real cube, the site keeps the one closest to the order it asked for. This takes a fraction of a second. If none fits, it looks at the broken corners and points at the side with the sticker it was least sure of.
 
@@ -63,11 +65,15 @@ Phones often have several back cameras, and the ultra wide one is blurry up clos
 A 4x4 has no fixed centres and its edges come in two halves, so the site solves it the way most people do by hand. It turns it into a big 3x3, then finishes it like one. The move panel names each stage as you go:
 
 1. **Solving the centres.** Each side has four centre stickers that move around. The site gets white and yellow onto the top and bottom first, then orange and red onto the left and right, then sorts each pair of opposite sides. Each stage has a small table of "moves left from here", so every stage takes the fewest moves possible. Together they take about 19 moves.
-2. **Pairing the edges.** Each edge is two pieces. A short trick joins two of them: turn an inner layer, swap the new pair out of the way, turn the layer back. The trick turns each side zero times in total, so the centres come straight back. The site tries every trick with up to two setup turns and keeps whichever pairs the most edges in the fewest moves. This is the longest stage, at about 78 moves.
+2. **Pairing the edges.** Each edge is two pieces. A short trick joins two of them: turn an inner layer, move the new pair out of the way with up to three outer turns, turn the layer back. While the inner layer is turned, the sides around it have mixed-up centres, so the outer turns must leave each of those sides turned zero times in total (like `R U R'`). Then turning the layer back puts every centre home. The site tries every such trick, with or without one setup turn first, and keeps whichever pairs the most edges per move. This takes about 31 moves. It used to use two fixed 5- and 7-move tricks for every edge, which took about 78.
 3. **Fixing parity.** Sometimes the cube now looks like a 3x3 with one edge flipped, or two edges swapped. A real 3x3 can't be like that, so it couldn't be finished. One of two standard 4x4 move sequences fixes it.
 4. **Finishing like a 3x3.** The same 3x3 solver as above finishes the cube.
 
-On this laptop the 4x4 tables take about half a second to build, the first time you pick 4x4. A solve takes about 65 ms and averages 127 moves (the longest of 100 random cubes was 148).
+This recipe runs in full even when the cube is two turns from solved, which once turned a 2-move shuffle into 133 moves. So a cube that's only a few moves out takes the short way described above instead, and the move panel says "Undoing a short shuffle". Solvers exist that get a fully scrambled 4x4 down to about 50 moves, but they need lookup tables of several megabytes.
+
+I also tried searching each stretch of a finished solution for a shorter way between its two ends. It saved under 1% (2 moves in 10 solves), so the extra moves come from the method, not from waste inside it.
+
+On this laptop the 4x4 tables take about half a second to build, the first time you pick 4x4. A solve averages 79 moves (the longest of 100 random cubes was 103), down from 127 before the edge pairing changed. Within each stage, turns that cancel or repeat are merged: `R R` becomes `R2`, `R r` becomes `Rw`.
 
 ### Running it yourself
 
@@ -163,6 +169,8 @@ Each letter is a layer:
 
 ```
 solver/        Rust: the cube model, the "is this possible?" checks and both solvers
+  src/short.rs       the short way, for cubes only a few moves from solved
+  src/tidy.rs        merges turns that cancel or repeat
   src/three/         the 3x3 two-phase solver
   src/four/          the 4x4: centres, edge pairing, parity
   src/scan/          finding the cube in a camera picture and naming its colours
@@ -180,6 +188,7 @@ docs/          pictures, and the design notes for the website
 ## What's next
 
 - 2x2 solving
+- shorter 4x4 solutions for fully scrambled cubes
 - a coach that watches your cube and checks each move as you make it
 
 ## Good to know

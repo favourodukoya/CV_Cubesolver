@@ -262,7 +262,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <header class="top">
     <h1 class="wordmark">Cube Solver</h1>
-    <p class="tagline">Solve a 3x3 in about 20 moves, or a 4x4 in about 130. Everything runs in your browser.</p>
+    <p class="tagline">Solve a 3x3 in about 20 moves, or a 4x4 in about 80. Everything runs in your browser.</p>
     <button v-if="started" type="button" class="start-over" data-test="start-over" @click="startOver">Start over</button>
   </header>
 
