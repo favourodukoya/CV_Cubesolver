@@ -66,6 +66,8 @@ fn solves_random_cubes() {
     }
     let average = lengths.iter().sum::<usize>() as f64 / lengths.len() as f64;
     println!("average 4x4 solution: {average:.1} moves, longest {}", lengths.iter().max().unwrap());
+    // About 127 before edge pairing used short macros, about 80 since.
+    assert!(average < 90.0, "average 4x4 solution: {average:.1} moves");
 }
 
 #[test]

@@ -6,6 +6,8 @@ pub mod cube;
 pub mod four;
 pub mod notation;
 pub mod scan;
+pub mod short;
+pub mod tidy;
 pub mod three;
 
 use std::cell::OnceCell;
@@ -15,7 +17,7 @@ use wasm_bindgen::prelude::*;
 use cube::Cube;
 use four::centres::CentreTables;
 use notation::{Move, format_moves};
-use three::{SolveOptions, Tables};
+use three::Tables;
 
 thread_local! {
     static TABLES: OnceCell<Tables> = const { OnceCell::new() };
@@ -35,6 +37,7 @@ pub fn prepare(n: usize) {
     TABLES.with(|tables| {
         tables.get_or_init(Tables::new);
     });
+    short::prepare(n);
     if n == 4 {
         CENTRE_TABLES.with(|tables| {
             tables.get_or_init(CentreTables::new);
@@ -65,7 +68,7 @@ fn solve_to_json(n: usize, state: &str) -> Result<String, String> {
     let (moves, stages): (Vec<Move>, Vec<(&str, usize)>) = TABLES.with(|tables| {
         let tables = tables.get().unwrap();
         if n == 3 {
-            three::solve(tables, state, SolveOptions::default()).map(|moves| (moves, vec![]))
+            three::solve_short_first(tables, state).map(|moves| (moves, vec![]))
         } else {
             CENTRE_TABLES.with(|centres| {
                 four::solve_with(centres.get().unwrap(), tables, state).map(|s| (s.moves, s.stages))

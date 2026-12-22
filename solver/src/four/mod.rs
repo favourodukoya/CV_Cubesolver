@@ -9,6 +9,8 @@ use std::sync::OnceLock;
 
 use crate::cube::{Cube, UNKNOWN};
 use crate::notation::{Move, parse_moves};
+use crate::short::{SHORT_WAY, short_solution};
+use crate::tidy::tidy;
 use crate::three::cubie::{Problem, check_twist, read_corners};
 use crate::three::{self, SolveOptions};
 
@@ -53,9 +55,16 @@ pub fn solve(tables: &Tables, state: &str) -> Result<Solution, String> {
 pub fn solve_with(centre_tables: &centres::CentreTables, three_tables: &three::Tables, state: &str) -> Result<Solution, String> {
     let start = Cube::parse(pieces::N, state)?;
     problem(&start)?;
+    // A cube only a few moves from solved gets those few moves, not the full recipe.
+    if let Some(moves) = short_solution(&start, SHORT_WAY).filter(|moves| !moves.is_empty()) {
+        return Ok(Solution { moves, stages: vec![("Short way", 0)] });
+    }
     let mut cube = start.clone();
     let mut solution = Solution { moves: Vec::new(), stages: Vec::new() };
     let mut add = |cube: &mut Cube, stage: &'static str, moves: Vec<Move>| {
+        // Merge turns that cancel or repeat inside the stage. Stages are tidied one at a
+        // time so the move panel still knows where each one starts.
+        let moves = tidy(&moves);
         let new_stage = solution.stages.last().is_none_or(|(name, _)| *name != stage);
         if (solution.stages.is_empty() || !moves.is_empty()) && new_stage {
             solution.stages.push((stage, solution.moves.len()));
