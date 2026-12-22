@@ -27,6 +27,39 @@ export async function listCameras(): Promise<Camera[]> {
     .map((device, i) => ({ id: device.deviceId, label: device.label || `Camera ${i + 1}` }))
 }
 
+/** Lenses that are bad at reading a cube held close: they bend the picture or can't focus that near.
+ * Phones that blend several lenses ("Dual Wide", "Triple") also jump to the ultra wide up close. */
+const AWKWARD_LENS = /ultra|wide|tele|depth|macro|infrared|dual|triple/i
+const BACK = /back|rear|environment/i
+
+/** The phone's main back camera, if the names say which one that is. Computers usually have none. */
+export function bestCamera(cameras: Camera[]): Camera | undefined {
+  const back = cameras.filter((camera) => BACK.test(camera.label))
+  const plain = back.filter((camera) => !AWKWARD_LENS.test(camera.label))
+  // Android names its cameras "camera2 0, facing back", "camera2 2, facing back"..., and 0 is the main one.
+  const number = (camera: Camera) => Number(/camera2? (\d+)/i.exec(camera.label)?.[1] ?? Infinity)
+  return [...plain].sort((a, b) => number(a) - number(b))[0]
+}
+
+const CHOSEN = 'cube-solver:camera'
+
+/** The camera picked by hand last time, if any. */
+export function chosenCamera(): string | undefined {
+  try {
+    return localStorage.getItem(CHOSEN) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function rememberCamera(id: string) {
+  try {
+    localStorage.setItem(CHOSEN, id)
+  } catch {
+    // The choice just won't be remembered.
+  }
+}
+
 export function stopCamera(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop())
 }

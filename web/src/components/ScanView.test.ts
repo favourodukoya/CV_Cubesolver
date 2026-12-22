@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ScanView from './ScanView.vue'
+import { inCubeOrder, type Capture } from '../lib/scanning'
 
 /** Which side of the cube the pretend camera sees ('' for none), and how far the cube has moved. */
 const scene = vi.hoisted(() => ({ inView: 'F', x: 320, moving: false }))
@@ -31,6 +32,7 @@ const client = {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   Object.assign(scene, { inView: 'F', x: 320, moving: false })
   client.readFace.mockClear()
   track.stop.mockClear()
@@ -50,7 +52,14 @@ enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
 type View = ReturnType<typeof open>
-const open = (n = 3) => mount(ScanView, { props: { n, client } })
+/** Open the scan screen, with its captured sides kept the way the app keeps them. */
+function open(n = 3, captures: Capture[] = []) {
+  const view = mount(ScanView, {
+    props: { n, client, layout: null, captures, 'onUpdate:captures': (value: Capture[]) => view.setProps({ captures: value }) },
+  })
+  return view
+}
+const captured = (view: View) => view.props('captures') as Capture[]
 const capture = (view: View) => view.find('[data-test="capture"]')
 
 const sideNumber = (view: View) => Number(view.text().match(/Side (\d) of 6/)![1])
@@ -70,13 +79,36 @@ async function show(view: View, side: string) {
 }
 
 describe('ScanView', { timeout: 30000 }, () => {
-  it.each([3, 4])('captures all six sides of a %dx without a button, and hands them over in U R F D L B order', async (n) => {
+  it.each([3, 4])('captures all six sides of a %dx without a button, and says when it has them all', async (n) => {
     const view = open(n)
     for (const side of 'FRBLUD') await show(view, side)
-    const [[colours]] = view.emitted('done') as [Rgb[]][]
+    expect(view.emitted('done')).toHaveLength(1)
+    const colours = inCubeOrder(captured(view))
     const area = n * n
     expect(colours).toHaveLength(6 * area)
     expect([0, 1, 2, 3, 4, 5].map((i) => colours[i * area])).toEqual([...'URFDLB'].map((side) => SIDE_COLOURS[side]))
+  })
+
+  it('scans one side again when you tap it, keeping the others', async () => {
+    const view = open()
+    await show(view, 'F')
+    await show(view, 'R')
+    await view.find('[data-step="0"]').trigger('click')
+    expect(view.text()).toContain('Scanning again')
+    expect(view.find('h2').text()).toBe('Front')
+    scene.inView = ''
+    await pictures(2)
+    scene.inView = 'F'
+    await vi.waitFor(() => expect(captured(view)).toHaveLength(2), { timeout: 5000 })
+    expect(sideNumber(view)).toBe(3)
+    expect(captured(view).map((c) => c.step)).toEqual([1, 0])
+  })
+
+  it('carries on from the sides captured before a refresh', async () => {
+    const view = open(3, [{ step: 0, colours: Array(9).fill(SIDE_COLOURS.F) }])
+    await flushPromises()
+    expect(sideNumber(view)).toBe(2)
+    expect(view.find('h2').text()).toBe('Right side')
   })
 
   it('ignores a side it already has, so you can turn past it', async () => {
@@ -173,6 +205,34 @@ describe('ScanView', { timeout: 30000 }, () => {
     start({ getTracks: () => [track] })
     await flushPromises()
     expect(track.stop).toHaveBeenCalledOnce()
+  })
+
+  it("opens a phone's main back camera instead of the ultra wide the browser picked", async () => {
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia,
+        enumerateDevices: async () => [
+          { kind: 'videoinput', deviceId: 'wide', label: 'Back Ultra Wide Camera' },
+          { kind: 'videoinput', deviceId: 'main', label: 'Back Camera' },
+        ],
+      },
+    })
+    const ultraWide = { getTracks: () => [track], getVideoTracks: () => [{ getSettings: () => ({ deviceId: 'wide' }) }] }
+    getUserMedia.mockResolvedValueOnce(ultraWide)
+    open()
+    await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2))
+    expect(getUserMedia.mock.lastCall![0].video.deviceId).toEqual({ exact: 'main' })
+  })
+
+  it('remembers the camera you picked', async () => {
+    const view = open()
+    await flushPromises()
+    await view.find('select').setValue('b')
+    view.unmount()
+    getUserMedia.mockClear()
+    open()
+    await flushPromises()
+    expect(getUserMedia.mock.calls[0][0].video.deviceId).toEqual({ exact: 'b' })
   })
 
   it('switches camera and keeps the sides already captured', async () => {

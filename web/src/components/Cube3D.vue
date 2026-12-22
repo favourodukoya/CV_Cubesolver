@@ -5,6 +5,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AmbientLight,
   DirectionalLight,
+  Euler,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -17,12 +18,34 @@ import {
   WebGLRenderer,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { stickerHex, type ColorNames } from '../lib/colors'
+import { stickerHex, type ColorNames, type FaceLetter } from '../lib/colors'
 import { parseMove } from '../lib/moves'
 
-const props = defineProps<{ n: number; layout: Int32Array | null; state: string; names: ColorNames }>()
+const props = defineProps<{
+  n: number
+  layout: Int32Array | null
+  state: string
+  names: ColorNames
+  /** Exact colours to show instead, where given (the scan screen shows what the camera saw). */
+  colours?: (string | undefined)[]
+  /** Show how to turn the whole cube: it faces each side in turn, then starts again. Dragging is off. */
+  guide?: FaceLetter[]
+}>()
 
 const NORMALS = { U: [0, 1, 0], R: [1, 0, 0], F: [0, 0, 1], D: [0, -1, 0], L: [-1, 0, 0], B: [0, 0, -1] } as const
+
+/** How the whole cube is held so each side faces you, still showing a little of the top and right. */
+const FACING: Record<FaceLetter, [number, number]> = {
+  F: [0, 0],
+  R: [0, -Math.PI / 2],
+  B: [0, -Math.PI],
+  L: [0, (-3 * Math.PI) / 2],
+  U: [Math.PI / 2, 0],
+  D: [-Math.PI / 2, 0],
+}
+const TILT = new Quaternion().setFromEuler(new Euler(0.32, -0.42, 0))
+const GUIDE_TURN_MS = 750
+const GUIDE_PAUSE_MS = 900
 
 const host = ref<HTMLDivElement>()
 const supported = ref(true)
@@ -40,6 +63,8 @@ let resources: { dispose: () => void }[] = []
 let resizeObserver: ResizeObserver | undefined
 let turning: { pieces: Piece[]; axis: Vector3; angle: number; start: number; duration: number; next: string; done: () => void } | null = null
 let drag: { x: number; y: number } | null = null
+/** The guide's animation: which leg of the path it's on, and the timer for the next one. */
+let guiding: { leg: number; timer: number; frame: number } | null = null
 
 onMounted(() => {
   const canvas = document.createElement('canvas')
@@ -67,16 +92,70 @@ onMounted(() => {
   resizeObserver.observe(host.value!)
   canvas.addEventListener('pointerdown', startDrag)
   build()
+  startGuide()
 })
 
 onBeforeUnmount(() => {
+  stopGuide()
   resizeObserver?.disconnect()
   renderer?.dispose()
 })
 
 watch(() => [props.n, props.layout], build)
 // While a layer turns, the turn itself paints the new colours when it ends.
-watch(() => [props.state, props.names], () => turning || paint(props.state))
+watch(() => [props.state, props.names, props.colours], () => turning || paint(props.state))
+watch(() => props.guide?.join(), startGuide)
+
+/** The whole cube's rotation with this side facing you. */
+function facing(side: FaceLetter): Quaternion {
+  const [x, y] = FACING[side]
+  return TILT.clone().multiply(new Quaternion().setFromEuler(new Euler(x, y, 0, 'YXZ')))
+}
+
+function stopGuide() {
+  if (!guiding) return
+  clearTimeout(guiding.timer)
+  cancelAnimationFrame(guiding.frame)
+  guiding = null
+}
+
+/** Play the guide's path: start at its first side, turn to each next one, pause, repeat. */
+function startGuide() {
+  stopGuide()
+  const path = props.guide
+  if (!renderer || !path?.length) return
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  root.quaternion.copy(facing(reduced ? path.at(-1)! : path[0]))
+  draw()
+  if (reduced || path.length < 2) return
+  guiding = { leg: 1, timer: 0, frame: 0 }
+  const turnLeg = () => {
+    if (!guiding) return
+    const from = facing(path[guiding.leg - 1])
+    const to = facing(path[guiding.leg])
+    const start = performance.now()
+    const step = (now: number) => {
+      if (!guiding) return
+      const progress = Math.min(1, (now - start) / GUIDE_TURN_MS)
+      const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2
+      root.quaternion.slerpQuaternions(from, to, eased)
+      draw()
+      if (progress < 1) {
+        guiding.frame = requestAnimationFrame(step)
+        return
+      }
+      const last = guiding.leg === path.length - 1
+      guiding.leg = last ? 1 : guiding.leg + 1
+      guiding.timer = window.setTimeout(() => {
+        if (last) root.quaternion.copy(facing(path[0]))
+        draw()
+        guiding!.timer = window.setTimeout(turnLeg, last ? GUIDE_PAUSE_MS / 2 : 0)
+      }, last ? GUIDE_PAUSE_MS * 1.6 : GUIDE_PAUSE_MS / 3)
+    }
+    guiding.frame = requestAnimationFrame(step)
+  }
+  guiding.timer = window.setTimeout(turnLeg, GUIDE_PAUSE_MS)
+}
 
 /** Make one rounded square sticker, facing +z. */
 function stickerShape(size: number, radius: number): Shape {
@@ -131,12 +210,13 @@ function build() {
     piece.group.add(sticker)
     stickers.push(material)
   }
-  camera.position.set(0, 0, props.n * 8.2)
+  // The guide sits in a small box, so it comes closer to fill it.
+  camera.position.set(0, 0, props.n * (props.guide ? 6.6 : 8.2))
   paint(props.state)
 }
 
 function paint(state: string) {
-  stickers.forEach((material, i) => material.color.set(stickerHex(state[i], props.names)))
+  stickers.forEach((material, i) => material.color.set(props.colours?.[i] ?? stickerHex(state[i], props.names)))
   draw()
 }
 
@@ -152,8 +232,9 @@ function draw() {
   renderer?.render(scene, camera)
 }
 
-/** Turn one layer. Resolves when the turn has finished and the colours show `next`. */
-function animate(move: string, next: string): Promise<void> {
+/** Turn one layer. Resolves when the turn has finished and the colours show `next`.
+ * `speed` 2 turns twice as fast. */
+function animate(move: string, next: string, speed = 1): Promise<void> {
   finish()
   if (!renderer) return Promise.resolve()
   const { face, layers, turns } = parseMove(move)
@@ -170,7 +251,7 @@ function animate(move: string, next: string): Promise<void> {
       axis,
       angle: turns === 3 ? Math.PI / 2 : -turns * (Math.PI / 2),
       start: performance.now(),
-      duration: reduced ? 0 : turns === 2 ? 480 : 340,
+      duration: reduced ? 0 : (turns === 2 ? 480 : 340) / speed,
       next,
       done,
     }
@@ -200,6 +281,7 @@ function finish() {
 }
 
 function startDrag(event: PointerEvent) {
+  if (props.guide) return
   drag = { x: event.clientX, y: event.clientY }
   const canvas = event.target as HTMLCanvasElement
   canvas.setPointerCapture(event.pointerId)
@@ -222,7 +304,14 @@ defineExpose({ animate, finish })
 </script>
 
 <template>
-  <div v-if="supported" ref="host" class="stage" role="img" aria-label="Your cube in 3D. Drag to look around it." />
+  <div
+    v-if="supported"
+    ref="host"
+    class="stage"
+    :class="{ guide }"
+    role="img"
+    :aria-label="guide ? 'How to turn your cube to the next side.' : 'Your cube in 3D. Drag to look around it.'"
+  />
   <slot v-else />
 </template>
 
@@ -235,7 +324,12 @@ defineExpose({ animate, finish })
   touch-action: none;
 }
 
-.stage:active {
+.guide {
+  min-height: 0;
+  cursor: default;
+}
+
+.stage:not(.guide):active {
   cursor: grabbing;
 }
 

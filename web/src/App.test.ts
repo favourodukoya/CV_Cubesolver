@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import type { Solution } from './solver/client'
 
 const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB'
+const SOLVED4 = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
 
 // Held with green on top and red in front, unlike the usual white and green.
 const SCANNED_NAMES = { U: 'green', R: 'white', F: 'red', D: 'blue', L: 'yellow', B: 'orange' }
@@ -20,8 +21,15 @@ function fakeClient(answer: Partial<Solution> = {}) {
     apply: vi.fn(async () => SOLVED),
     prepare: vi.fn(() => new Promise<number>((resolve) => (finishPreparing = resolve))),
     readFace: vi.fn(),
-    classify: vi.fn(async () => ({ state: SOLVED, names: { ...SCANNED_NAMES }, doubtful: [10] })),
-    repair: vi.fn(async (_n: number, state: string) => ({ state, fixed: null as string | null, swappedSides: false })),
+    readCube: vi.fn(async (colours: unknown[]) => ({
+      state: colours.length === 96 ? SOLVED4 : SOLVED,
+      names: { ...SCANNED_NAMES },
+      doubtful: [10],
+      sides: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]] as [number, number][],
+      fixed: null as string | null,
+      problem: null as string | null,
+      suspect: null as number | null,
+    })),
     finishPreparing: () => finishPreparing(9),
   }
 }
@@ -35,17 +43,31 @@ async function paint(app: ReturnType<typeof mount>, state: string) {
   }
 }
 
+const ScanStub = { name: 'ScanView', props: ['n', 'captures'], template: '<div />', emits: ['done', 'cancel', 'update:captures'] }
+
+/** Every side captured, in the order the steps ask for them. */
+const allSides = (n = 3) => [0, 1, 2, 3, 4, 5].map((step) => ({ step, colours: Array(n * n).fill([step, 2, 3]) }))
+
 /** Open the scan screen and pretend all six sides were captured. */
-async function scan(client: ReturnType<typeof fakeClient>) {
+async function scan(client: ReturnType<typeof fakeClient>, n = 3) {
   client.markReady()
-  const app = mount(App, { props: { client }, global: { stubs: { ScanView: { name: 'ScanView', template: '<div />', emits: ['done', 'cancel'] } } } })
+  const app = mount(App, { props: { client }, global: { stubs: { ScanView: ScanStub } } })
   await flushPromises()
+  if (n === 4) {
+    await app.find('[data-size="4"]').trigger('click')
+    client.finishPreparing()
+    await flushPromises()
+  }
   await app.find('[data-test="scan"]').trigger('click')
   await flushPromises()
-  app.findComponent({ name: 'ScanView' }).vm.$emit('done', Array(54).fill([1, 2, 3]))
+  const view = app.findComponent({ name: 'ScanView' })
+  view.vm.$emit('update:captures', allSides(n))
+  view.vm.$emit('done')
   await flushPromises()
   return app
 }
+
+beforeEach(() => localStorage.clear())
 
 const solveButton = (app: ReturnType<typeof mount>) => app.find('[data-test="solve"]')
 
@@ -202,40 +224,78 @@ describe('App', () => {
     expect(app.findAll('.doubtful')).toHaveLength(0)
   })
 
-  it('swaps the side colours when the cube was turned the wrong way', async () => {
+  it('says when sides were put back in place', async () => {
     const client = fakeClient()
-    client.repair.mockResolvedValue({ state: SOLVED, fixed: 'Turned the other way.', swappedSides: true })
+    client.readCube.mockResolvedValueOnce({ ...(await client.readCube([])), fixed: 'Some sides were put back in place.' })
     const app = await scan(client)
-    expect(app.text()).toContain('Turned the other way.')
-    expect(app.find('[data-index="13"]').attributes('aria-label')).toBe('Right centre: yellow')
-    expect(app.findAll('.doubtful').map((s) => s.attributes('data-index'))).toEqual(['37'])
+    expect(app.text()).toContain('Some sides were put back in place.')
+    // The sides go to the solver in U R F D L B order: the top (step 4) first, then the right (step 1).
+    const colours = client.readCube.mock.lastCall![0] as number[][]
+    expect([colours[0][0], colours[9][0], colours[18][0]]).toEqual([4, 1, 0])
   })
 
-  it('keeps the scanned colours to correct when the cube cannot exist', async () => {
+  it('offers to scan just the misread side again', async () => {
     const client = fakeClient()
-    client.repair.mockRejectedValue(new Error('One edge is flipped in place.'))
+    client.readCube.mockResolvedValueOnce({ ...(await client.readCube([])), problem: 'One edge is flipped in place.', suspect: 5 })
     const app = await scan(client)
     expect(app.find('[role="alert"]').text()).toContain('One edge is flipped in place.')
     expect(app.text()).toContain('9/9')
+    const rescan = app.find('[data-test="rescan"]')
+    expect(rescan.text()).toBe('Scan the back side again')
+    await rescan.trigger('click')
+    await flushPromises()
+    const view = app.findComponent({ name: 'ScanView' })
+    expect((view.props('captures') as { step: number }[]).map((c) => c.step)).toEqual([0, 1, 3, 4, 5])
   })
 
   it('scans a 4x4 as well', async () => {
     const client = fakeClient()
-    const solved4 = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
-    client.classify.mockResolvedValue({ state: solved4, names: { ...SCANNED_NAMES }, doubtful: [] })
+    const app = await scan(client, 4)
+    expect((client.readCube.mock.lastCall![0] as unknown[]).length).toBe(96)
+    expect(app.text()).toContain('16/16')
+  })
+
+  it('picks up where it left off after a refresh', async () => {
+    // A save is only trusted if it holds real cubes, so these states have to be proper ones.
+    const client = fakeClient({ moves: ['R', "U'"], states: [SOLVED, SOLVED, SOLVED] })
     client.markReady()
-    const app = mount(App, { props: { client }, global: { stubs: { ScanView: { name: 'ScanView', props: ['n'], template: '<div />', emits: ['done'] } } } })
+    const first = mount(App, { props: { client } })
+    await paint(first, SOLVED)
     await flushPromises()
-    await app.find('[data-size="4"]').trigger('click')
-    client.finishPreparing()
+    await solveButton(first).trigger('click')
+    await flushPromises()
+    await first.find('[data-test="next"]').trigger('click')
+    await first.find('[data-speed="2"]').trigger('click')
+    await flushPromises()
+    first.unmount()
+
+    const again = mount(App, { props: { client } })
+    await flushPromises()
+    expect(again.find('[data-test="current-move"]').text()).toBe("U'")
+    expect(again.find('[data-speed="2"]').attributes('aria-pressed')).toBe('true')
+    await again.find('[data-test="start-over"]').trigger('click')
+    await flushPromises()
+    expect(again.text()).toContain('white1/9') // only the fixed centre is left
+    again.unmount()
+    const fresh = mount(App, { props: { client } })
+    await flushPromises()
+    expect(fresh.find('[data-test="start-over"]').exists()).toBe(false)
+  })
+
+  it('carries on with a half-finished scan', async () => {
+    const client = fakeClient()
+    client.markReady()
+    const app = mount(App, { props: { client }, global: { stubs: { ScanView: ScanStub } } })
     await flushPromises()
     await app.find('[data-test="scan"]').trigger('click')
     await flushPromises()
-    const view = app.findComponent({ name: 'ScanView' })
-    expect(view.props('n')).toBe(4)
-    view.vm.$emit('done', Array(96).fill([1, 2, 3]))
+    app.findComponent({ name: 'ScanView' }).vm.$emit('update:captures', allSides().slice(0, 2))
+    app.findComponent({ name: 'ScanView' }).vm.$emit('cancel')
     await flushPromises()
-    expect(client.repair).toHaveBeenCalledWith(4, solved4)
-    expect(app.text()).toContain('16/16')
+    const scanButton = app.find('[data-test="scan"]')
+    expect(scanButton.text()).toBe('Carry on scanning')
+    await scanButton.trigger('click')
+    await flushPromises()
+    expect(app.findComponent({ name: 'ScanView' }).props('captures')).toHaveLength(2)
   })
 })

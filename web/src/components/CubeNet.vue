@@ -68,7 +68,8 @@ function label(title: string, index: number): string {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(6px, 1.2vw, 12px);
-  width: min(100%, 640px);
+  /* As big as the space allows: the net is 4 sides wide and 3 tall. */
+  width: min(100%, 780px, calc(var(--stage-height, 600px) * 4 / 3));
 }
 
 .face {
@@ -90,7 +91,9 @@ function label(title: string, index: number): string {
   border-radius: 5px;
   padding: 0;
   cursor: pointer;
-  transition: transform 80ms ease-out;
+  transition:
+    transform 80ms ease-out,
+    background 200ms ease-out;
 }
 
 .sticker:not(:disabled):hover {
