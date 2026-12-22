@@ -126,33 +126,53 @@ pub fn read_face(n: usize, rgba: &[u8], width: usize, height: usize) -> Result<S
 /// Stickers less certain than this are pointed out for a second look.
 const DOUBTFUL_BELOW: f32 = 0.25;
 
-/// Name the colours of a scanned cube from its RGB samples in a row (U R F D L B): 54 for a
-/// 3x3, 96 for a 4x4. Returns JSON:
-/// `{"state": "...", "names": {"U": "white", ...}, "doubtful": [sticker numbers]}`.
+/// Read a whole scanned cube from its RGB samples in a row, 54 for a 3x3 or 96 for a 4x4, with the
+/// sides in the order they were meant to be scanned (U R F D L B). Names the colours, then puts
+/// sides scanned in another order or turned back in place. Returns JSON:
+/// `{"state": "...", "names": {"U": "white", ...}, "doubtful": [sticker numbers],
+///   "sides": [[scanned side, quarter turns], ...], "fixed": "what was corrected" or null,
+///   "problem": "why it can't be a cube" or null, "suspect": scanned side to redo or null}`.
 #[wasm_bindgen]
-pub fn classify(samples: &[u8]) -> Result<String, JsError> {
+pub fn read_cube(samples: &[u8]) -> Result<String, JsError> {
     let (colours, _) = samples.as_chunks::<3>();
-    let (state, names, confidence) = if let Ok(colours) = colours.try_into() {
+    let (n, letters, names, confidence) = if let Ok(colours) = colours.try_into() {
         let result = scan::colours::classify(colours);
-        (result.state, result.names, result.confidence.to_vec())
+        (3, result.state, result.names, result.confidence.to_vec())
     } else if let Ok(colours) = colours.try_into() {
         let (state, confidence) = scan::colours::classify4(colours);
-        (state, ["white", "red", "green", "yellow", "orange", "blue"], confidence)
+        (4, state, ["white", "red", "green", "yellow", "orange", "blue"], confidence)
     } else {
         return Err(JsError::new("A scan needs exactly 54 colours for a 3x3, or 96 for a 4x4."));
     };
-    let names: Vec<String> =
-        "URFDLB".chars().zip(names).map(|(side, name)| format!("\"{side}\":\"{name}\"")).collect();
-    let doubtful: Vec<usize> = (0..confidence.len()).filter(|&i| confidence[i] < DOUBTFUL_BELOW).collect();
-    Ok(format!("{{\"state\":\"{state}\",\"names\":{{{}}},\"doubtful\":{doubtful:?}}}", names.join(",")))
-}
+    let (state, sides, fixed, problem, suspect) = match scan::arrange::arrange(n, &letters, &confidence) {
+        Ok(found) => (found.state, found.sides, found.fixed, None, None),
+        Err(unfit) => (unfit.state, unfit.sides, None, Some(unfit.problem), unfit.suspect),
+    };
 
-/// Fix a scanned cube with a sideways side or a wrong turn direction. Returns JSON:
-/// `{"state": "...", "fixed": "what was corrected" or null, "swappedSides": false}`.
-#[wasm_bindgen]
-pub fn repair(n: usize, state: &str) -> Result<String, JsError> {
-    supported(n).map_err(|message| JsError::new(&message))?;
-    let result = scan::repair::repair(n, state).map_err(|message| JsError::new(&message))?;
-    let fixed = result.fixed.map_or("null".to_string(), |text| format!("\"{text}\""));
-    Ok(format!("{{\"state\":\"{}\",\"fixed\":{fixed},\"swappedSides\":{}}}", result.state, result.swapped_sides))
+    // The sides moved, so their colour names and doubts move with them.
+    let area = n * n;
+    // A 3x3 names its colours from the centres, so a side's name goes where the side goes.
+    let names: Vec<String> = "URFDLB"
+        .chars()
+        .enumerate()
+        .map(|(slot, side)| format!("\"{side}\":\"{}\"", names[if n == 3 { sides[slot].0 } else { slot }]))
+        .collect();
+    let doubtful: Vec<usize> = (0..6 * area)
+        .filter(|&i| {
+            let (scanned, turns) = sides[i / area];
+            confidence[scanned * area + scan::arrange::turned_from(n, i % area, turns)] < DOUBTFUL_BELOW
+        })
+        .collect();
+    let text = |value: Option<&str>| {
+        value.map_or("null".to_string(), |text| format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"")))
+    };
+    let sides: Vec<String> = sides.iter().map(|(scanned, turns)| format!("[{scanned},{turns}]")).collect();
+    Ok(format!(
+        "{{\"state\":\"{state}\",\"names\":{{{}}},\"doubtful\":{doubtful:?},\"sides\":[{}],\"fixed\":{},\"problem\":{},\"suspect\":{}}}",
+        names.join(","),
+        sides.join(","),
+        text(fixed),
+        text(problem.as_deref()),
+        suspect.map_or("null".to_string(), |side| side.to_string()),
+    ))
 }

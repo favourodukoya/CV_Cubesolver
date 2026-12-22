@@ -1,5 +1,5 @@
 // Runs the Rust solver (compiled to WebAssembly) off the main thread.
-import init, { apply, check, classify, layout, prepare, read_face, repair, solve } from './pkg/cubesolver'
+import init, { apply, check, layout, prepare, read_cube, read_face, solve } from './pkg/cubesolver'
 import type { Question } from './client'
 
 type Request = Question & { id: number }
@@ -31,10 +31,8 @@ function answer({ kind, n, state, moves, pixels, width, height }: Request) {
       return layout(n!)
     case 'readFace':
       return read_face(n!, pixels!, width!, height!)
-    case 'classify':
-      return classify(pixels!)
-    case 'repair':
-      return repair(n!, state!)
+    case 'readCube':
+      return read_cube(pixels!)
   }
 }
 

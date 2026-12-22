@@ -12,8 +12,18 @@ export type FaceReading = {
   detected: boolean
 }
 
-export type ScannedCube = { state: string; names: Record<FaceLetter, string>; doubtful: number[] }
-export type Repair = { state: string; fixed: string | null; swappedSides: boolean }
+/** A whole scanned cube, with its sides put in place. `sides` says, for each place (U R F D L B),
+ * which scanned side went there and how many quarter turns it was turned. If no arrangement makes a
+ * real cube, `problem` says why and `suspect` is the place of the side most likely misread. */
+export type ScannedCube = {
+  state: string
+  names: Record<FaceLetter, string>
+  doubtful: number[]
+  sides: [number, number][]
+  fixed: string | null
+  problem: string | null
+  suspect: number | null
+}
 
 /** The part of a Worker this client uses, so tests can pass a fake one. */
 export interface WorkerLike {
@@ -24,7 +34,7 @@ export interface WorkerLike {
 
 /** A question for the worker. Each kind uses only the fields it needs. */
 export type Question = {
-  kind: 'check' | 'solve' | 'layout' | 'apply' | 'prepare' | 'readFace' | 'classify' | 'repair'
+  kind: 'check' | 'solve' | 'layout' | 'apply' | 'prepare' | 'readFace' | 'readCube'
   n?: number
   state?: string
   moves?: string
@@ -89,14 +99,9 @@ export class SolverClient {
     return JSON.parse(await this.ask({ kind: 'readFace', n, pixels, width, height }, [pixels.buffer]))
   }
 
-  /** Name the colours of a whole scanned cube: 54 colours for a 3x3, 96 for a 4x4, sides in U R F D L B order. */
-  async classify(colours: [number, number, number][]): Promise<ScannedCube> {
-    return JSON.parse(await this.ask({ kind: 'classify', pixels: new Uint8Array(colours.flat()) }))
-  }
-
-  /** Undo a side held sideways or a cube turned the wrong way. Rejects if the cube still can't exist. */
-  async repair(n: number, state: string): Promise<Repair> {
-    return JSON.parse(await this.ask({ kind: 'repair', n, state }))
+  /** Read a whole scanned cube: 54 colours for a 3x3, 96 for a 4x4, sides in U R F D L B order. */
+  async readCube(colours: [number, number, number][]): Promise<ScannedCube> {
+    return JSON.parse(await this.ask({ kind: 'readCube', pixels: new Uint8Array(colours.flat()) }))
   }
 
   private ask(question: Question, transfer: Transferable[] = []): Promise<any> {

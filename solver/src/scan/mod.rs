@@ -1,10 +1,10 @@
 //! Reading a cube from camera pictures: find the side in view, read its colours,
 //! then (once every side is in) decide which colour each sticker is.
 
+pub mod arrange;
 pub mod assign;
 pub mod colours;
 pub mod find;
-pub mod repair;
 
 /// One side, as read from one picture.
 #[derive(Clone, Debug)]

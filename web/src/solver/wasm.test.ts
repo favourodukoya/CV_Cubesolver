@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { apply, check, classify, initSync, layout, prepare, read_face, repair, solve } from './pkg/cubesolver'
+import { apply, check, initSync, layout, prepare, read_cube, read_face, solve } from './pkg/cubesolver'
 import fixtures from '../../../solver/tests/fixtures/problems3.json'
 import scrambles from '../../../solver/tests/fixtures/scrambles3.json'
 
@@ -75,34 +75,43 @@ describe('solver compiled to WebAssembly', () => {
     expect(() => read_face(3, new Uint8Array(10), 320, 240)).toThrow('picture')
   })
 
-  it('names the colours of a scanned cube', () => {
-    const rgb = { U: [242, 242, 238], R: [200, 35, 45], F: [30, 155, 85], D: [250, 210, 40], L: [250, 125, 30], B: [35, 90, 200] }
+  const RGB = { U: [242, 242, 238], R: [200, 35, 45], F: [30, 155, 85], D: [250, 210, 40], L: [250, 125, 30], B: [35, 90, 200] }
+  const colours = (state: string) => new Uint8Array([...state].flatMap((letter) => RGB[letter as keyof typeof RGB]))
+
+  it('reads a scanned cube and names its colours', () => {
     const state = scrambles[150].state
-    const samples = new Uint8Array([...state].flatMap((letter) => rgb[letter as keyof typeof rgb]))
-    expect(JSON.parse(classify(samples))).toEqual({
+    expect(JSON.parse(read_cube(colours(state)))).toEqual({
       state,
       names: { U: 'white', R: 'red', F: 'green', D: 'yellow', L: 'orange', B: 'blue' },
       doubtful: [],
+      sides: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]],
+      fixed: null,
+      problem: null,
+      suspect: null,
     })
-    expect(() => classify(new Uint8Array(5))).toThrow('54')
+    expect(() => read_cube(new Uint8Array(5))).toThrow('54')
   })
 
-  it('straightens a side that was scanned sideways', () => {
+  it('puts back sides scanned in another order, turned, with their colour names', () => {
     const state = scrambles.find((s) => s.scramble.split(' ').length >= 25)!.state
-    const top = [6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => state[i]).join('')
-    const result = JSON.parse(repair(3, top + state.slice(9)))
-    expect(result).toEqual({ state, fixed: 'A side was scanned sideways and has been corrected.', swappedSides: false })
-    expect(JSON.parse(repair(3, state)).fixed).toBeNull()
+    const side = (i: number) => state.slice(i * 9, i * 9 + 9)
+    const turned = [6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => side(0)[i]).join('')
+    // The left and right sides swapped, and the top turned a quarter.
+    const result = JSON.parse(read_cube(colours(turned + side(4) + side(2) + side(3) + side(1) + side(5))))
+    expect(result.state).toBe(state)
+    expect(result.names).toEqual({ U: 'white', R: 'red', F: 'green', D: 'yellow', L: 'orange', B: 'blue' })
+    expect(result.sides).toEqual([[0, 3], [4, 0], [2, 0], [3, 0], [1, 0], [5, 0]])
+    expect(result.fixed).toContain('put back in place')
   })
 
-  it('names the colours of a scanned 4x4 and straightens a sideways side', () => {
-    const rgb = { U: [242, 242, 238], R: [200, 35, 45], F: [30, 155, 85], D: [250, 210, 40], L: [250, 125, 30], B: [35, 90, 200] }
+  it('reads a scanned 4x4 and points at a misread side', () => {
     const solved = ['U', 'R', 'F', 'D', 'L', 'B'].map((f) => f.repeat(16)).join('')
     const state = apply(4, solved, "Rw U2 r' F Dw2 l B' u R2 f' D Lw2 b U' d2 F2")
-    const top = Array.from({ length: 16 }, (_, i) => state[(3 - (i % 4)) * 4 + Math.floor(i / 4)]).join('')
-    const samples = new Uint8Array([...(top + state.slice(16))].flatMap((letter) => rgb[letter as keyof typeof rgb]))
-    const read = JSON.parse(classify(samples))
-    expect(read.state).toBe(top + state.slice(16))
-    expect(JSON.parse(repair(4, read.state)).state).toBe(state)
+    expect(JSON.parse(read_cube(colours(state))).state).toBe(state)
+    const misread = [...state]
+    misread[80] = misread[3] // the back's first sticker read as its corner neighbour on top
+    const result = JSON.parse(read_cube(colours(misread.join(''))))
+    expect(result.problem).toBeTruthy()
+    expect(result.state).toHaveLength(96)
   })
 })
