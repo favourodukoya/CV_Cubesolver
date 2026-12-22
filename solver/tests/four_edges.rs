@@ -37,5 +37,8 @@ fn pairs_the_edges_without_touching_the_centres() {
         assert!(centres_solved(&cube), "seed {seed}: centres broken");
         assert!(paired_count(&cube) >= 11, "seed {seed}: only {} paired", paired_count(&cube));
     }
-    println!("average pairing moves: {:.1}", total as f64 / 30.0);
+    let average = total as f64 / 30.0;
+    println!("average pairing moves: {average:.1}");
+    // The old fixed tricks took about 78. Short middles, chosen per step, take about 31.
+    assert!(average < 35.0, "pairing took {average:.1} moves on average");
 }
